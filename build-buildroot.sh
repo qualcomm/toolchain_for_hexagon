@@ -25,7 +25,27 @@ build_buildroot() {
     local artifact_dir=$3
 
     make -C buildroot/ O="${PWD}/${output_dir}" "${defconfig}"
-    make -C "${output_dir}" -j
+    # Use the toolchain just built here instead of downloading a released one.
+    local config="${PWD}/${output_dir}/.config"
+    sed -i -e '/^BR2_TOOLCHAIN_EXTERNAL_DOWNLOAD=/d' \
+        -e '/^BR2_TOOLCHAIN_EXTERNAL_HEADERS_/d' \
+        -e '/^BR2_TOOLCHAIN_EXTERNAL_PREINSTALLED=/d' \
+        -e '/^BR2_TOOLCHAIN_EXTERNAL_PATH=/d' \
+        -e '/^BR2_TOOLCHAIN_EXTERNAL_REL_BIN_PATH=/d' \
+        -e '/^BR2_LINUX_KERNEL_CUSTOM_REPO_VERSION=/d' "${config}"
+    cat >> "${config}" <<EOF
+BR2_TOOLCHAIN_EXTERNAL_PREINSTALLED=y
+BR2_TOOLCHAIN_EXTERNAL_PATH="${TOOLCHAIN_INSTALL}/${NATIVE_TRIPLE}"
+BR2_TOOLCHAIN_EXTERNAL_REL_BIN_PATH="bin"
+BR2_TOOLCHAIN_EXTERNAL_HEADERS_7_3=y
+BR2_LINUX_KERNEL_CUSTOM_REPO_VERSION="bcain-hexagon-dec06-2026"
+EOF
+    # A local checkout can be used for reproducible offline kernel builds.
+    if [[ -n "${LINUX_OVERRIDE_SRCDIR:-}" ]]; then
+        printf 'LINUX_OVERRIDE_SRCDIR = %s\n' "${LINUX_OVERRIDE_SRCDIR}" > "${output_dir}/local.mk"
+    fi
+    make -C "${output_dir}" olddefconfig
+    make -C "${output_dir}" -j"${BUILD_JOBS:-$(nproc)}"
     make -C "${output_dir}" legal-info
     mkdir -p "${artifact_dir}"
     install -D "${output_dir}"/images/* "${artifact_dir}/"
