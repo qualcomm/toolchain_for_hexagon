@@ -25,6 +25,9 @@ versions to use as a basis.
 
 Once the source repos are setup, build the toolchain using `build-toolchain.sh`.
 
+QEMU requires Python 3.12 or newer; set `QEMU_PYTHON` if it is not available
+as `python3.12` or the default `python3`.
+
 > [!IMPORTANT]
 > Note that build-toolchain.sh often makes assumptions about the source repos such
 > that you should only expect it to work if you check out the known-good git refs

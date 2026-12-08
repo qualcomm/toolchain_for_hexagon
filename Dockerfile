@@ -48,13 +48,20 @@ RUN apt update && \
     update-alternatives --install /usr/bin/python python /usr/bin/python3 100
 
 # Install Python packages that are not available in Ubuntu repos
-RUN python3 -m pip install tomli tomli-w meson
+# Keep the Ubuntu 22.04 binary compatibility baseline while providing QEMU's
+# newer Python requirement in an isolated environment.
+RUN add-apt-repository -y ppa:deadsnakes/ppa && apt update && \
+    DEBIAN_FRONTEND=noninteractive eatmydata apt install -y --no-install-recommends python3.12 python3.12-venv && \
+    python3.12 -m venv /opt/build-python && /opt/build-python/bin/pip install tomli tomli-w meson psutil
 
 RUN cat /etc/apt/sources.list | sed "s/^deb\ /deb-src /" >> /etc/apt/sources.list
 
 RUN apt update && \
     DEBIAN_FRONTEND=noninteractive eatmydata \
     apt build-dep -yy --arch-only qemu clang python3
+
+ENV QEMU_PYTHON=/opt/build-python/bin/python3
+ENV PATH="/opt/build-python/bin:$PATH"
 
 # From env.sh
 ARG QEMU_REPO=https://github.com/qualcomm/qemu

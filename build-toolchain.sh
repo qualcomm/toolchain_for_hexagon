@@ -444,13 +444,15 @@ build_qemu() {
 	cd ${BASE}
 	mkdir -p obj_qemu
 	cd obj_qemu
+	# New QEMU requires Python 3.12; prefer it when the host default is older.
+	QEMU_PYTHON=${QEMU_PYTHON:-$(command -v python3.12 || command -v python3)}
 	CC=$(which gcc) \
 	PATH=${TOOLCHAIN_BIN}:${PATH} \
 	../qemu/configure --enable-fdt --disable-capstone --disable-guest-agent \
 	                  --enable-slirp \
 	                  --enable-plugins \
 	                  --disable-containers \
-	                  --python=$(which python3) \
+	                  --python=${QEMU_PYTHON} \
 	                  --disable-brlapi \
 	                  --disable-spice \
 	                  --disable-vnc \
