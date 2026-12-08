@@ -67,11 +67,14 @@ test_qemu() {
 	cd ${BASE}
 	cd obj_qemu
 
-	make check V=1 --keep-going
+	if [[ ${TEST_QEMU_HOST_CHECK:-1} -eq 1 ]]; then
+		make check V=1 --keep-going || return $?
+	fi
 	PATH=${TOOLCHAIN_INSTALL}/${NATIVE_TRIPLE}/bin:$PATH \
 		QEMU_LD_PREFIX=${HEX_TOOLS_TARGET_BASE} \
 		make check-tcg TIMEOUT=180 CROSS_CC_GUEST=hexagon-unknown-linux-musl-clang V=1 --keep-going
 	qemu_result=${?}
+	return "${qemu_result}"
 }
 
 test_libc() {
@@ -133,23 +136,28 @@ qemu_result=0
 set -x
 
 if [[ ${TEST_TOOLCHAIN-0} -eq 1 ]]; then
-	# needs google benchmark changes to count hexagon cycles
-	# in order to build, see ./test-suite-patches
 	set +e
-	for opt in target-hexagon-v79-O2 O0 CodeSize MinSize O2
-	do
-		cmake=$(readlink -f llvm-test-suite/cmake/caches/${opt}.cmake)
-		test_llvm ${cmake} 2>&1 | tee ${RESULTS_DIR}/llvm-test-suite_${opt}.log
-	done
-	test_llvm '' 2>&1 | tee ${RESULTS_DIR}/llvm-test-suite_default.log
-
-	test_libc 2>&1 | tee ${RESULTS_DIR}/libc_test_detail.log
-	test_qemu 2>&1 | tee ${RESULTS_DIR}/qemu_test_check-tcg.log
+	if [[ ${TEST_LLVM:-1} -eq 1 ]]; then
+		for opt in target-hexagon-v79-O2 O0 CodeSize MinSize O2; do
+			cache=$(readlink -f llvm-test-suite/cmake/caches/${opt}.cmake)
+			test_llvm "${cache}" 2>&1 | tee "${RESULTS_DIR}/llvm-test-suite_${opt}.log"
+			status=${PIPESTATUS[0]}
+			(( status == 0 )) || llvm_result=1
+		done
+		test_llvm '' 2>&1 | tee "${RESULTS_DIR}/llvm-test-suite_default.log"
+		status=${PIPESTATUS[0]}
+		(( status == 0 )) || llvm_result=1
+	fi
+	if [[ ${TEST_LIBC:-1} -eq 1 ]]; then
+		test_libc 2>&1 | tee "${RESULTS_DIR}/libc_test_detail.log"
+		libc_result=${PIPESTATUS[0]}
+	fi
+	if [[ ${TEST_QEMU:-1} -eq 1 ]]; then
+		test_qemu 2>&1 | tee "${RESULTS_DIR}/qemu_test_check-tcg.log"
+		qemu_result=${PIPESTATUS[0]}
+	fi
 	set -e
 fi
 
-echo done
-echo llvm: ${llvm_result}
-echo libc: ${libc_result}
-echo qemu: ${qemu_result}
-exit $(( ${libc_result} + ${qemu_result} + ${llvm_result} ))
+printf 'llvm: %s\nlibc: %s\nqemu: %s\n' "${llvm_result}" "${libc_result}" "${qemu_result}"
+exit $((llvm_result != 0 || libc_result != 0 || qemu_result != 0))
