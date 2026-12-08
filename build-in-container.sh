@@ -24,12 +24,13 @@ fi
 #build
 docker build ${DOCKER_BUILD_ARGS} -t hexagon:latest -f ./Dockerfile .
 docker build ${DOCKER_BUILD_ARGS} -t hexagon-win:latest -f ./cross-win/Dockerfile .
+docker build ${DOCKER_BUILD_ARGS} -t hexagon-linux-arm64:latest -f ./cross-linux-arm64/Dockerfile .
 
 #debug
 docker images
 
 #extract artifacts
-for name in hexagon hexagon-win; do
+for name in hexagon hexagon-win hexagon-linux-arm64; do
     docker rm -f tmp_container || /bin/true
     docker create --name tmp_container $name:latest
     mkdir -p ./hexagon-artifacts
