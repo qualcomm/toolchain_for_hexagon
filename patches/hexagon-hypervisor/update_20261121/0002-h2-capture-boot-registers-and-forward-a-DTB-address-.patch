@@ -1,0 +1,177 @@
+From d72866c365fadc7cdfd1dc634b56bcf54cd474f9 Mon Sep 17 00:00:00 2001
+From: Brian Cain <brian.cain@oss.qualcomm.com>
+Date: Wed, 25 Nov 2026 00:46:15 -0600
+Subject: [PATCH 2/8] h2: capture boot registers and forward a DTB address to
+ the Linux guest
+
+Platform boot firmware may hand the kernel boot parameters in r1:0 at
+reset; the QEMU virt machine's built-in boot shim passes the generated
+device tree blob's physical address there.  Those registers were
+clobbered during early init, so guests could never see them and fell
+back to built-in device trees.
+
+Reserve a boot parameter block at a fixed offset in the entry page --
+alongside the angel mailbox area, and patchable by external tooling --
+and capture r1:0 into it on the boot thread before anything clobbers
+them.  Expose the captured values through two new info-trap operations,
+INFO_BOOT_R00 and INFO_BOOT_R01, appended to the enum to preserve the
+existing ABI.
+
+loadlinux reads them, validates the address (alignment plus FDT magic),
+and passes it as the vmboot argument, which lands in the guest's r1:0
+per the existing thread-create convention.  The Linux kernel's RISC-V
+style boot protocol picks the DTB address up from there and adopts the
+generated device tree.
+
+Signed-off-by: Brian Cain <brian.cain@oss.qualcomm.com>
+---
+ kernel/init/boot/boot.h         |  8 ++++++++
+ kernel/init/boot/boot.ref.S     | 30 ++++++++++++++++++++++++++++++
+ kernel/traps/info/info.ref.c    |  7 +++++++
+ libs/h2/common/h2_common_info.h |  2 ++
+ linux/loadlinux.c               | 27 ++++++++++++++++++++++++++-
+ 5 files changed, 73 insertions(+), 1 deletion(-)
+
+diff --git a/kernel/init/boot/boot.h b/kernel/init/boot/boot.h
+index 1f047506..a8391599 100644
+--- a/kernel/init/boot/boot.h
++++ b/kernel/init/boot/boot.h
+@@ -43,4 +43,12 @@
+ #define BOOT_TLBLO_ANGEL ((1 << SIZE_4K) | (DEVICE_TYPE << TLB_ENTRY_C_BITS) | (BOOT_TLB_PERM << TLB_ENTRY_XWRU_BITS))
+ #define SBIT_SIZE 1
+ 
++#if !defined(ASM) && !defined(__ASSEMBLER__)
++/*
++ * Boot parameter block in the entry page (see boot.ref.S): r1:0 as
++ * captured at reset on the boot thread, followed by reserved pad.
++ */
++extern unsigned int h2_boot_params[];
++#endif
++
+ #endif
+diff --git a/kernel/init/boot/boot.ref.S b/kernel/init/boot/boot.ref.S
+index c9e88b2e..6d91952e 100644
+--- a/kernel/init/boot/boot.ref.S
++++ b/kernel/init/boot/boot.ref.S
+@@ -73,7 +73,37 @@ FUNC_START start .entry .p2align 12
+ 	jump .Lpast_mbox
+ 	.space 0x200  // FIXME: needs to be enough for all angel mailboxes but still fit all code in 4K
+ 
++	/*
++	 * Boot parameter block: lives at a fixed offset in the entry page
++	 * so that boot firmware or external tooling can locate and patch
++	 * it.  The first two words capture r1:0 as they were at reset on
++	 * the boot thread; platforms like the QEMU virt machine pass the
++	 * device tree blob physical address there for forwarding to a
++	 * guest.  The remaining pad is reserved for future parameters or
++	 * a patched-in platform-specific boot stub.
++	 */
++	.p2align 3
++	.globl h2_boot_params
++h2_boot_params:
++	.word 0		// r0 at entry (e.g. DTB physical address, low)
++	.word 0		// r1 at entry (e.g. DTB physical address, high)
++	.space 0x38	// reserved
++
+ .Lpast_mbox:
++	/*
++	 * Capture r1:0 into the boot parameter block before anything
++	 * clobbers them.  Only the boot thread's values are meaningful;
++	 * secondary hardware threads also enter here when started later.
++	 */
++	r10 = HTID
++	{
++		p0 = cmp.eq(r10,#0)
++		if (!p0.new) jump:nt .Lpast_bootparam_capture
++	}
++	r10 = add(PC,##h2_boot_params@PCREL)
++	memd(r10+#0) = r1:0
++	dccleana(r10)	// reach memory before the cache kill below
++.Lpast_bootparam_capture:
+ 
+ #ifdef CRASH_DEBUG
+ 	r7 = PC
+diff --git a/kernel/traps/info/info.ref.c b/kernel/traps/info/info.ref.c
+index 4e4cf162..51044797 100644
+--- a/kernel/traps/info/info.ref.c
++++ b/kernel/traps/info/info.ref.c
+@@ -11,6 +11,7 @@
+ #include <symbols.h>
+ #include <cfg_table.h>
+ #include <log.h>
++#include <boot.h>
+ 
+ u32_t H2K_trap_info(info_type op, u32_t unit, h2_cfg_unit_entry entry, H2K_thread_context *me) {
+ 
+@@ -212,6 +213,12 @@ u32_t H2K_trap_info(info_type op, u32_t unit, h2_cfg_unit_entry entry, H2K_threa
+ 	case INFO_LOCAL_MEM_BASE:
+ 	return H2K_gp->local_mem_base;
+ 
++	case INFO_BOOT_R00:
++		return h2_boot_params[0];
++
++	case INFO_BOOT_R01:
++		return h2_boot_params[1];
++
+ default:
+ 		return -1;
+ 	}
+diff --git a/libs/h2/common/h2_common_info.h b/libs/h2/common/h2_common_info.h
+index 5be6890b..128c8639 100644
+--- a/libs/h2/common/h2_common_info.h
++++ b/libs/h2/common/h2_common_info.h
+@@ -57,6 +57,8 @@ typedef enum {
+ 	INFO_LOCAL_MEM_BASE,   /**< Multicore local memory base address */
+ 	INFO_CLADE2_BASE, /**< CLADE2 regs base */
+ 	INFO_CLADE3_BASE, /**< CLADE3 regs base (0 if not present) */
++	INFO_BOOT_R00,    /**< r0 at reset on the boot thread (e.g. DTB address, low) */
++	INFO_BOOT_R01,    /**< r1 at reset on the boot thread (e.g. DTB address, high) */
+ 	INFO_MAX
+ } info_type;
+ 
+diff --git a/linux/loadlinux.c b/linux/loadlinux.c
+index d7e88db8..5f46f6db 100644
+--- a/linux/loadlinux.c
++++ b/linux/loadlinux.c
+@@ -145,6 +145,28 @@ void boot_ucos() {
+ #endif
+ }
+ 
++/*
++ * The platform bootloader may have passed a device tree blob address in
++ * r1:0 at reset (e.g. the QEMU virt machine's boot shim); h2 captures
++ * those registers in its entry page.  Return the DTB physical address
++ * if one was passed and looks valid, else 0.
++ */
++static unsigned long boot_dtb_addr(void) {
++
++	unsigned long r0 = h2_info(INFO_BOOT_R00);
++	unsigned long r1 = h2_info(INFO_BOOT_R01);
++
++	if (r1 != 0 || r0 == 0 || (r0 & 3) != 0)
++		return 0;
++
++	if (*(volatile unsigned long *)r0 != 0xedfe0dd0) { /* FDT magic, LE view */
++		PRINTF("linux: no FDT magic at 0x%08lx\n", r0);
++		return 0;
++	}
++
++	return r0;
++}
++
+ unsigned long boot_linux(char fname[]) {
+ 
+ 	unsigned long linux_vm = 0;
+@@ -177,8 +199,11 @@ unsigned long boot_linux(char fname[]) {
+ 	/* FIXME: set up I$ prefetch and DMT for linux */
+ 	/* syscfg is privileged; the boot VM runs in user mode, so set it through hwconfig */
+ 	if (h2_hwconfig_syscfg_set((h2_info(INFO_SYSCFG) | SYSCFG_DMT) & ~SYSCFG_BQ) == -1) FAIL("syscfg");
++	unsigned long dtb = boot_dtb_addr();
++	PRINTF("linux: dtb at 0x%08lx\n", dtb);
++
+ 	if (h2_vmboot(linux_stext, &linux_vcpu_stacks[0][VCPU_STACK_SIZE - 1],
+-								0, LINUX_VM_PRIO, linux_vm) == -1) FAIL("linux vmboot");
++								dtb, LINUX_VM_PRIO, linux_vm) == -1) FAIL("linux vmboot");
+ 
+ 	PRINTF ("linux: booted\n");
+ #endif

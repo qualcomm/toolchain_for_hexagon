@@ -1,0 +1,45 @@
+From 1f1b02398f698d46b6fb18b47de65120e3435cf7 Mon Sep 17 00:00:00 2001
+From: Brian Cain <brian.cain@oss.qualcomm.com>
+Date: Wed, 25 Nov 2026 00:46:15 -0600
+Subject: [PATCH 6/8] h2: loadlinux: let the Linux VM make the hwconfig trap
+
+The Linux VM was allowed only the angel trap, so its hwconfig trap was
+reflected back to it as an event and did nothing.  That trap is how a
+guest sets the extension enable bits of its hardware thread, which HVX and
+HMX context management needs, so a guest that used a vector instruction
+faulted on it for ever.
+
+Allow the hwconfig trap as well.
+
+Signed-off-by: Brian Cain <brian.cain@oss.qualcomm.com>
+---
+ linux/loadlinux.c | 9 ++++++++-
+ 1 file changed, 8 insertions(+), 1 deletion(-)
+
+diff --git a/linux/loadlinux.c b/linux/loadlinux.c
+index 5bd62aad..7e1050c7 100644
+--- a/linux/loadlinux.c
++++ b/linux/loadlinux.c
+@@ -29,6 +29,13 @@
+ #define SHARED_INTS (TOTAL_INTS + 32)
+ #define VCPU_STACK_SIZE 1024
+ #define LINUX_VM_PRIO 3
++
++/*
++ * The traps that the Linux VM may make: the angel trap (0), and hwconfig,
++ * with which the guest enables and disables the coprocessors (HVX, HMX) for
++ * its hardware thread.  Any other trap is reflected back to the guest.
++ */
++#define LINUX_TRAPMASK ((1u << 0) | (1u << H2_TRAP_HWCONFIG))
+ #define UCOS_VM_PRIO 1
+ 
+ #define VM_STATUS_REBOOT 3
+@@ -187,7 +194,7 @@ unsigned long boot_linux(char fname[]) {
+ 	if (num_vcpus == 0) num_vcpus = 1;
+ 	PRINTF("linux: %d VCPUs\n", num_vcpus);
+ 
+-	linux_vm = vm_setup(num_vcpus, SHARED_INTS, linux_offset.raw, 0x1, H2K_ASID_TRANS_TYPE_OFFSET);
++	linux_vm = vm_setup(num_vcpus, SHARED_INTS, linux_offset.raw, LINUX_TRAPMASK, H2K_ASID_TRANS_TYPE_OFFSET);
+ 	setup_ints(linux_vm, num_vcpus);
+ 	PRINTF("linux: vm set up\n");
+ 
