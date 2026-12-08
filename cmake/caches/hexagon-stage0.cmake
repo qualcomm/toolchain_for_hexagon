@@ -77,7 +77,7 @@ set(LLVM_BUILTIN_TARGETS "hexagon-unknown-linux-musl;hexagon-unknown-none-elf" C
 set(BUILTINS_hexagon-unknown-linux-musl_CMAKE_SYSTEM_NAME Linux CACHE STRING "")
 set(BUILTINS_hexagon-unknown-linux-musl_CMAKE_BUILD_TYPE Release CACHE STRING "")
 set(BUILTINS_hexagon-unknown-linux-musl_CMAKE_SYSROOT
-    "${CMAKE_INSTALL_PREFIX}/target/hexagon-unknown-linux-musl" CACHE STRING "")
+    "${CMAKE_INSTALL_PREFIX}/target/hexagon-unknown-linux-musl" CACHE STRING "" FORCE)
 set(BUILTINS_hexagon-unknown-linux-musl_CMAKE_ASM_FLAGS "-G0 -mlong-calls -fno-pic" CACHE STRING "")
 set(BUILTINS_hexagon-unknown-linux-musl_COMPILER_RT_BUILTINS_ENABLE_PIC OFF CACHE BOOL "")
 
@@ -101,7 +101,7 @@ set(LLVM_RUNTIME_TARGETS "hexagon-unknown-linux-musl" CACHE STRING "")
 set(RUNTIMES_hexagon-unknown-linux-musl_CMAKE_SYSTEM_NAME Linux CACHE STRING "")
 set(RUNTIMES_hexagon-unknown-linux-musl_CMAKE_BUILD_TYPE Release CACHE STRING "")
 set(RUNTIMES_hexagon-unknown-linux-musl_CMAKE_SYSROOT
-    "${CMAKE_INSTALL_PREFIX}/target/hexagon-unknown-linux-musl" CACHE STRING "")
+    "${CMAKE_INSTALL_PREFIX}/target/hexagon-unknown-linux-musl" CACHE STRING "" FORCE)
 # Note: CMAKE_TRY_COMPILE_TARGET_TYPE is intentionally NOT set to STATIC_LIBRARY
 # here.  Runtimes configure lazily (at cmake --build time), after musl+builtins
 # are fully installed, so cmake can do real link tests.  This avoids false
@@ -132,7 +132,7 @@ set(RUNTIMES_hexagon-unknown-linux-musl_LLVM_ENABLE_PER_TARGET_RUNTIME_DIR OFF C
 # asymmetry is why compiler-rt needs the absolute form.)  An absolute value is
 # left untouched by PATH-typing and installs to the sysroot as intended.
 set(RUNTIMES_hexagon-unknown-linux-musl_COMPILER_RT_INSTALL_LIBRARY_DIR
-    "${CMAKE_INSTALL_PREFIX}/target/hexagon-unknown-linux-musl/usr/lib" CACHE STRING "")
+    "${CMAKE_INSTALL_PREFIX}/target/hexagon-unknown-linux-musl/usr/lib" CACHE STRING "" FORCE)
 
 # libc++/libcxxabi/libunwind headers and libraries -> sysroot.
 # Paths are relative to CMAKE_INSTALL_PREFIX (the host toolchain root).
