@@ -13,7 +13,7 @@ H2_REF=${H2_REF:-5e1428a425230eed9fcb8c76284269721cb348bf}
 echo Cloning repos into "${SRC_DIR}":
 git clone -q --branch=llvmorg-23.1.5 https://github.com/llvm/llvm-project &
 git clone -q --branch=llvmorg-23.1.5 https://github.com/llvm/llvm-test-suite &
-git clone --depth=1 -q git://git.kernel.org/pub/scm/linux/kernel/git/stable/linux-stable.git linux &
+git clone --depth=1 -q --branch=bcain-hexagon-dec06-2026 https://git.kernel.org/pub/scm/linux/kernel/git/bcain/linux.git linux &
 git clone --depth=1 -q https://github.com/python/cpython &
 git clone --depth=1 -q git://repo.or.cz/libc-test &
 git clone -q https://git.busybox.net/busybox/ &
