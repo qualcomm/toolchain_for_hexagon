@@ -453,6 +453,8 @@ build_qemu() {
 	                  --enable-plugins \
 	                  --disable-containers \
 	                  --python=${QEMU_PYTHON} \
+	                  --cross-cc-hexagon=${TOOLCHAIN_BIN}/hexagon-unknown-linux-musl-clang \
+	                  --cross-cc-cflags-hexagon="-G0 -fno-pie -no-pie -Wno-unused-but-set-global" \
 	                  --disable-brlapi \
 	                  --disable-spice \
 	                  --disable-vnc \
