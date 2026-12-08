@@ -58,7 +58,7 @@ RUN apt update && \
 
 # From env.sh
 ARG QEMU_REPO=https://github.com/qualcomm/qemu
-ARG QEMU_REF=hexagon-sysemu-28-sept-2026
+ARG QEMU_REF=hexagon-sysemu-08-dec-2026
 ARG HEXAGON_SDK_URL=https://softwarecenter.qualcomm.com/api/download/software/sdks/Hexagon_SDK/Linux/Debian/6.6.0.0/Hexagon_SDK_Linux.zip
 
 ARG ARTIFACT_BASE
