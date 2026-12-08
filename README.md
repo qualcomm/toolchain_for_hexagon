@@ -88,3 +88,16 @@ Sample usage:
 
 Alternatively, you can run `build-in-container.sh` to build everything in a Docker
 container and extract the results to `./hexagon-artifacts`.
+
+It also cross-compiles QEMU for other hosts, from the main image's QEMU source
+and with the H2 loaders built there:
+
+| Package | Emulators | Dockerfile |
+|---|---|---|
+| `qemu-hexagon-x86_64-win` | `qemu-system-hexagon` | `cross-win/Dockerfile` |
+| `qemu-hexagon-aarch64-win` | `qemu-system-hexagon` | `cross-win-arm64/Dockerfile` |
+| `qemu-hexagon-aarch64-linux` | `qemu-system-hexagon`, `qemu-hexagon` | `cross-linux-arm64/Dockerfile` |
+
+The Windows packages carry the DLLs they need.  The Linux aarch64 package uses
+the host's libraries; on Ubuntu 22.04 those are `libfdt1`, `libglib2.0-0`,
+`libpixman-1-0`, `libslirp0` and `zlib1g`.
