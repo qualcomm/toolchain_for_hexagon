@@ -560,7 +560,14 @@ CROSSEOF
 		ln -sf --relative "${RESOURCE_DIR}/lib/hexagon-unknown-none-elf/libclang_rt.builtins.a" \
 			${ARCHLIB}/libclang_rt.builtins.a
 
-		meson setup \
+		# The generated cross file embeds TOOLCHAIN_BIN.  Wipe an existing
+		# Meson configuration so a release change cannot retain an older prefix.
+		# Older Meson rejects --wipe on a directory it has not configured.
+		WIPE=""
+		if [[ -f ${BUILDDIR}/meson-private/coredata.dat ]]; then
+			WIPE="--wipe"
+		fi
+		meson setup ${WIPE} \
 			--cross-file picolibc-hexagon-${archver}.txt \
 			-Dprefix=${PICOLIBC_PREFIX} \
 			-Dlibdir=lib/${archver}/G0 \
