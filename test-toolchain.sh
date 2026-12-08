@@ -76,12 +76,15 @@ test_qemu() {
 
 test_libc() {
 	cd ${BASE}
-	mkdir obj_test-libc
-	cd obj_test-libc
+	local output_dir="${BASE}/obj_test-libc_${ARTIFACT_TAG}"
+	mkdir -p "${output_dir}"
+	# libc-test does not track compiler/flag changes in its prerequisites.
+	make -C libc-test B="${output_dir}" cleanall
+	cd "${output_dir}"
 
 	rm -f ../libc-test/config.mak
 	cat ../libc-test/config.mak.def - <<EOF >> ../libc-test/config.mak
-CFLAGS+=${MUSL_CFLAGS}
+CFLAGS+=${MUSL_CFLAGS} -Wno-strict-prototypes
 EOF
 
 	PATH=${TOOLCHAIN_INSTALL}/${NATIVE_TRIPLE}/bin/:$PATH \
@@ -97,6 +100,10 @@ EOF
 	libc_result=${?}
 	cp ./REPORT ${RESULTS_DIR}/libc_test_REPORT
 	head ./REPORT $(find ${PWD} -name '*.err' | sort) > ${RESULTS_DIR}/libc_test_failures_err.log
+	if grep -Eq '^FAIL|error:|BUILDERROR' ./REPORT; then
+		return 1
+	fi
+	return "${libc_result}"
 }
 
 TOOLCHAIN_INSTALL_REL=${TOOLCHAIN_INSTALL}
@@ -111,7 +118,7 @@ RESULTS_DIR=$(readlink -f ${ARTIFACT_BASE}/${ARTIFACT_TAG})
 
 BASE=$(readlink -f ${PWD})
 
-MUSL_CFLAGS="-G0 -O2 -mv65 -fno-builtin  --target=hexagon-unknown-linux-musl"
+MUSL_CFLAGS="-G0 -O2 -mv68 -fno-builtin  --target=hexagon-unknown-linux-musl"
 
 # Workaround, 'C()' macro results in switch over bool:
 MUSL_CFLAGS="${MUSL_CFLAGS} -Wno-switch-bool"
