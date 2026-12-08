@@ -525,7 +525,10 @@ build_picolibc() {
 		# We point at the freshly-built toolchain.
 		cat > picolibc-hexagon-${archver}.txt <<CROSSEOF
 [binaries]
-c = ['${TOOLCHAIN_BIN}/clang', '--target=hexagon-unknown-none-elf', '-m${archver}', '-fno-pic', '-fno-PIE', '-static', '-nostdlib', '-fuse-init-array', '-G0']
+# Do not consume the installed bare-metal driver configuration while building
+# picolibc itself: it injects its installed crt0 object, which would collide
+# with the crt0 object currently being linked by picocrt.
+c = ['${TOOLCHAIN_BIN}/clang', '--no-default-config', '--target=hexagon-unknown-none-elf', '-m${archver}', '-fno-pic', '-fno-PIE', '-static', '-nostdlib', '-fuse-init-array', '-G0']
 c_ld = '${TOOLCHAIN_BIN}/ld.lld'
 ar = '${TOOLCHAIN_BIN}/llvm-ar'
 as = '${TOOLCHAIN_BIN}/clang'
