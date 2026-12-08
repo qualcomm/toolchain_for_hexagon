@@ -53,6 +53,14 @@ get_src_tarballs() {
 	echo ${LLVM_TESTS_SRC_URL} > ${MANIFEST_DIR}/llvm-test-suite.txt
 	cd -
 
+	# libc-test has no release archive; pin the test sources used for verification.
+	git clone -q git://repo.or.cz/libc-test
+	git -C libc-test checkout -q f2bac7711bec93467b73bec1465579ea0b8d5071
+	cd libc-test
+	git rev-parse HEAD > ${MANIFEST_DIR}/libc-test.txt
+	apply_patches libc-test f2bac7711bec93467b73bec1465579ea0b8d5071
+	cd -
+
 	local qemu_src_url=${QEMU_REPO}/archive/${QEMU_REF}.tar.gz
 	curl "${CURL_RETRY_OPTS[@]}" ${qemu_src_url} -o qemu.tar.gz
 	mkdir qemu
