@@ -29,6 +29,19 @@ wait
 git -C hexagon-hypervisor checkout -q "${H2_REF}"
 git clone -q --branch=release/23.1.5.1 https://github.com/qualcomm/eld/ llvm-project/eld/
 
+# Keep Git checkouts consistent with the patched source-archive build, which
+# uses patch(1): git apply places a hunk that has no context differently.
+apply_repo_patches() {
+	local repo=$1 ref=$2 patch
+	for patch in "${SRC_DIR}/patches/${repo}/${ref}/"*.patch; do
+		[[ -f "${patch}" ]] || continue
+		patch -d "${repo}" -p1 -s < "${patch}"
+	done
+}
+apply_repo_patches llvm-project llvmorg-23.1.5
+apply_repo_patches qemu hexagon-sysemu-08-dec-2026
+apply_repo_patches buildroot hexagon-2026.12.08
+
 dump_checkout_info() {
 	out=${1}
 	mkdir -p ${out}
