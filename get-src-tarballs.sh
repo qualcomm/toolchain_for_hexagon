@@ -60,6 +60,7 @@ get_src_tarballs() {
 	tar xf ../qemu.tar.gz --strip-components=1 --no-same-permissions
 	rm ../qemu.tar.gz
 	echo ${qemu_src_url} > ${MANIFEST_DIR}/qemu.txt
+	apply_patches qemu "${QEMU_REF}"
 	cd -
 
 	# H2's Makefile embeds its Git revision in the firmware.  Unlike the other
@@ -86,6 +87,7 @@ get_src_tarballs() {
 	cd buildroot
 	tar xf ../buildroot.tar.xz --strip-components=1 --no-same-permissions
 	echo ${BUILDROOT_SRC_URL} > ${MANIFEST_DIR}/buildroot.txt
+	apply_patches buildroot "${BUILDROOT_PATCH_TAG:-hexagon-2026.12.08}"
 	cd -
 
 	curl "${CURL_RETRY_OPTS[@]}" ${LINUX_SRC_URL} -o linux.tar.xz
