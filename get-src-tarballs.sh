@@ -7,8 +7,8 @@ set -euo pipefail
 
 CURL_RETRY_OPTS=(--fail --location --silent --show-error --retry 5 --retry-delay 30)
 
-H2_REPO=${H2_REPO:-https://github.com/androm3da/hexagon-hypervisor}
-H2_REF=${H2_REF:-5e1428a425230eed9fcb8c76284269721cb348bf}
+H2_REPO=${H2_REPO:-https://github.com/qualcomm/hexagon-hypervisor}
+H2_REF=${H2_REF:-update_20261121}
 
 apply_patches() {
 	local repo_name=$1
@@ -77,6 +77,7 @@ get_src_tarballs() {
 	git -C hexagon-hypervisor remote add origin "${H2_REPO}.git"
 	git -C hexagon-hypervisor fetch -q --depth 1 origin "${H2_REF}"
 	git -C hexagon-hypervisor checkout -q --detach FETCH_HEAD
+	(cd hexagon-hypervisor && apply_patches hexagon-hypervisor "${H2_REF}")
 	{
 		git -C hexagon-hypervisor remote get-url origin
 		git -C hexagon-hypervisor rev-parse HEAD

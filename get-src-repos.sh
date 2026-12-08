@@ -7,8 +7,8 @@ set -euo pipefail
 
 SRC_DIR=${1}
 MANIFEST_DIR=${2}
-H2_REPO=${H2_REPO:-https://github.com/androm3da/hexagon-hypervisor.git}
-H2_REF=${H2_REF:-5e1428a425230eed9fcb8c76284269721cb348bf}
+H2_REPO=${H2_REPO:-https://github.com/qualcomm/hexagon-hypervisor.git}
+H2_REF=${H2_REF:-update_20261121}
 
 echo Cloning repos into "${SRC_DIR}":
 git clone -q --branch=llvmorg-23.1.5 https://github.com/llvm/llvm-project &
@@ -43,6 +43,8 @@ apply_repo_patches llvm-project llvmorg-23.1.5
 apply_repo_patches qemu hexagon-sysemu-08-dec-2026
 apply_repo_patches buildroot hexagon-2026.12.08
 apply_repo_patches libc-test f2bac7711bec93467b73bec1465579ea0b8d5071
+
+apply_repo_patches hexagon-hypervisor "${H2_REF}"
 
 dump_checkout_info() {
 	out=${1}
