@@ -1,3 +1,5 @@
+FROM hexagon:latest AS toolchain
+
 FROM ubuntu:24.04
 
 RUN cp /etc/apt/sources.list /etc/apt/sources.list~ && \
@@ -34,17 +36,14 @@ RUN winecfg || true
 # not during image creation. So we save and copy them over.
 COPY cross-win/wine/* /root/.wine/
 
-# From env.sh
-ARG QEMU_REPO
-ARG QEMU_REF
 ARG ARTIFACT_BASE
 ARG ARTIFACT_TAG
 
 ARG QEMU_INSTALL_DIR=qemu-hexagon-x86_64-win
-ARG QEMU_CLONE_DIR=/root/qemu
+ARG QEMU_SRC_DIR=/root/qemu
 
-RUN git clone --branch ${QEMU_REF} ${QEMU_REPO} ${QEMU_CLONE_DIR} && \
-    mkdir -p ${QEMU_CLONE_DIR}/build && cd ${QEMU_CLONE_DIR}/build && \
+COPY --from=toolchain /root/hexagon-toolchain/qemu ${QEMU_SRC_DIR}
+RUN mkdir -p ${QEMU_SRC_DIR}/build && cd ${QEMU_SRC_DIR}/build && \
     CC=$(which gcc) && \
     ../configure --without-default-features --disable-fdt --disable-capstone \
                  --disable-guest-agent --disable-containers \
@@ -53,7 +52,7 @@ RUN git clone --branch ${QEMU_REF} ${QEMU_REPO} ${QEMU_CLONE_DIR} && \
                  --enable-plugins \
                  --cross-prefix=x86_64-w64-mingw32- \
                  --target-list=hexagon-softmmu \
-                 --prefix=${QEMU_CLONE_DIR}/build/${QEMU_INSTALL_DIR} && \
+                 --prefix=${QEMU_SRC_DIR}/build/${QEMU_INSTALL_DIR} && \
     make -j && make -j install && \
     RESULTS_DIR=${ARTIFACT_BASE}/${ARTIFACT_TAG} && mkdir -p ${RESULTS_DIR} && \
     tar c ${QEMU_INSTALL_DIR} | xz -e9T0 > ${RESULTS_DIR}/${QEMU_INSTALL_DIR}.tar.xz && \
