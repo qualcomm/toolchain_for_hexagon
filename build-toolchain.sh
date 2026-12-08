@@ -487,6 +487,14 @@ build_qemu() {
 	make -j
 	make -j install
 
+	# Prefer the repository-built loaders, whose DTB handoff matches Linux.
+	local h2_firmware_dir="${ARTIFACT_BASE}/${ARTIFACT_TAG}/hexagon-hypervisor"
+	if [[ -d "${h2_firmware_dir}" ]]; then
+		for firmware in "${h2_firmware_dir}"/hexagon_loadlinux_*; do
+			install -m 0644 "${firmware}" "${TOOLCHAIN_INSTALL}/${NATIVE_TRIPLE}/share/qemu/"
+		done
+	fi
+
 	cat <<EOF > ./qemu_wrapper.sh
 #!/bin/bash
 
