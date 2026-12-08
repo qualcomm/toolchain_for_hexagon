@@ -44,6 +44,8 @@ ARG QEMU_SRC_DIR=/root/qemu
 
 COPY --from=toolchain /root/hexagon-toolchain/qemu ${QEMU_SRC_DIR}
 COPY cross-win/collect-dlls.sh /usr/local/bin/
+COPY --from=toolchain \
+    /usr/local/hexagon-artifacts/${ARTIFACT_TAG}/hexagon-hypervisor /root/h2
 RUN mkdir -p ${QEMU_SRC_DIR}/build && cd ${QEMU_SRC_DIR}/build && \
     CC=$(which gcc) && \
     ../configure --without-default-features --disable-fdt --disable-capstone \
@@ -55,6 +57,7 @@ RUN mkdir -p ${QEMU_SRC_DIR}/build && cd ${QEMU_SRC_DIR}/build && \
                  --target-list=hexagon-softmmu \
                  --prefix=${QEMU_SRC_DIR}/build/${QEMU_INSTALL_DIR} && \
     make -j && make -j install && \
+    install -m 0644 -t ${QEMU_INSTALL_DIR}/share /root/h2/hexagon_loadlinux_* && \
     collect-dlls.sh x86_64-w64-mingw32-objdump ${QEMU_INSTALL_DIR} \
         /mingw64/bin /usr/x86_64-w64-mingw32/lib && \
     WINEPATH= wine ${QEMU_INSTALL_DIR}/qemu-system-hexagon.exe --version && \
