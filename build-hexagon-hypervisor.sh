@@ -36,7 +36,7 @@ for archv in 68 73 81; do
     # across variants and their generated configuration is architecture-specific.
     make -C "${H2_DIR}" USE_PKW=0 ARCHV="${archv}" TARGET=opt clean
     make -C "${H2_DIR}" -j"$(nproc)" USE_PKW=0 ARCHV="${archv}" TARGET=opt \
-        NULL_ANGEL_TRAP=1 SHUTDOWN_AFTER_GUEST_EXIT=1
+        NULL_ANGEL_TRAP=1 SHUTDOWN_AFTER_GUEST_EXIT=1 build
     make -C "${H2_DIR}/linux" -j"$(nproc)" USE_PKW=0 ARCHV="${archv}" NO_LOAD=1 \
         NULL_ANGEL_TRAP=1 SHUTDOWN_AFTER_GUEST_EXIT=1 \
         LINUX_LINK_ADDR=0xa0000000 \
