@@ -17,3 +17,4 @@
 !tar-strip-symlink-modes.py
 !strip1-extract.py
 !debian-pkg/
+!cross-win/
