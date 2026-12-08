@@ -76,7 +76,7 @@ ENV MUSL_SRC_URL https://github.com/quic/musl/archive/hexagon-v1.2.6-oct-2026.ta
 ENV LINUX_SRC_URL https://git.kernel.org/pub/scm/linux/kernel/git/bcain/linux.git/snapshot/linux-bcain-hexagon-dec06-2026.tar.gz
 ENV BUSYBOX_SRC_URL https://busybox.net/downloads/busybox-1.36.1.tar.bz2
 ENV PICOLIBC_SRC_URL https://github.com/picolibc/picolibc/releases/download/1.8.11/picolibc-1.8.11.tar.xz
-ENV BUILDROOT_SRC_URL https://github.com/quic/buildroot/archive/hexagon-2026.10.02.tar.gz
+ENV BUILDROOT_SRC_URL https://github.com/quic/buildroot/archive/hexagon-2026.12.08.tar.gz
 
 ADD patches /root/hexagon-toolchain/patches
 ADD test-suite-patches /root/hexagon-toolchain/test-suite-patches
