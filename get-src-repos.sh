@@ -27,7 +27,7 @@ git clone -q "${H2_REPO}" hexagon-hypervisor &
 
 wait
 git -C hexagon-hypervisor checkout -q "${H2_REF}"
-git clone -q https://github.com/qualcomm/eld/ llvm-project/eld/
+git clone -q --branch=release/23.1.5.1 https://github.com/qualcomm/eld/ llvm-project/eld/
 
 dump_checkout_info() {
 	out=${1}
