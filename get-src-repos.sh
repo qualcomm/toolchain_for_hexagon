@@ -17,7 +17,7 @@ git clone --depth=1 -q --branch=bcain-hexagon-dec06-2026 https://git.kernel.org/
 git clone --depth=1 -q https://github.com/python/cpython &
 git clone --depth=1 -q git://repo.or.cz/libc-test &
 git clone -q https://git.busybox.net/busybox/ &
-git clone -q https://github.com/quic/buildroot/ &
+git clone -q --branch=hexagon-2026.12.08 https://github.com/quic/buildroot/ &
 
 
 git clone -q --branch=hexagon-v1.2.6-oct-2026 https://github.com/quic/musl &
