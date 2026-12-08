@@ -24,8 +24,11 @@ test_llvm() {
 	fi
 	cd ${BASE}
 
+	# Hexagon accepts -fenable-matrix in the frontend but has no supported
+	# matrix extension backend.  Do not enable the target-inapplicable test.
+	# Compiler paths are absolute in CMake's cache; discard prior releases.
 	PATH=${TOOLCHAIN_BIN}:${PATH} \
-		cmake -G Ninja \
+		cmake --fresh -G Ninja \
 		-DCMAKE_BUILD_TYPE=Release \
 		${OPT_CMAKE_CMDLINE} \
 		-DTEST_SUITE_CXX_ABI:STRING=libc++abi \
@@ -35,11 +38,12 @@ test_llvm() {
 		-DTEST_SUITE_LIT:FILEPATH="${BASE}/obj_llvm/bin/llvm-lit" \
 		-DBENCHMARK_USE_LIBCXX:BOOL=ON \
 		-DSMALL_PROBLEM_SIZE:BOOL=ON \
+		-DCOMPILER_HAS_MATRIX_FLAG:BOOL=FALSE \
 		-C ./hexagon-linux-cross.cmake \
 		-B ./obj_test-suite_${OPT_FLAVOR} \
-		-S ./llvm-test-suite
+		-S ./llvm-test-suite || return $?
 
-	cmake --build ./obj_test-suite_${OPT_FLAVOR} -- -v -k 0
+	cmake --build ./obj_test-suite_${OPT_FLAVOR} -- -v -k 0 || return $?
 #	cmake --build ./obj_test-suite_${OPT_FLAVOR} -- -v check
 	cd ./obj_test-suite_${OPT_FLAVOR}
 	python3 ${BASE}/obj_llvm/bin/llvm-lit -v \
@@ -56,6 +60,7 @@ test_llvm() {
 		External/SPEC \
 		Bitcode/Regression
 	llvm_result=${?}
+	return "${llvm_result}"
 }
 
 test_qemu() {
