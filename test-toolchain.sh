@@ -104,6 +104,24 @@ test_llvm() {
 	return "${llvm_result}"
 }
 
+# Check that the toolchain can build and run hello world, in C and C++,
+# dynamically and statically linked, before spending hours on the suites.
+smoke_test() {
+	local dir cc cxx m
+	dir=$(mktemp -d) || return 1
+	cc=${TOOLCHAIN_BIN}/hexagon-unknown-linux-musl-clang
+	cxx=${TOOLCHAIN_BIN}/hexagon-unknown-linux-musl-clang++
+	printf '#include <stdio.h>\nint main(void) { puts("hello c"); return 0; }\n' > "${dir}/hello.c"
+	printf '#include <iostream>\n#include <string>\nint main() { std::string s = "hello c++"; std::cout << s << std::endl; return 0; }\n' > "${dir}/hello.cpp"
+	for m in "" -static; do
+		"${cc}" ${m} "${dir}/hello.c" -o "${dir}/hello_c${m}" || return 1
+		[[ $("${TOOLCHAIN_BIN}/qemu_wrapper.sh" "${dir}/hello_c${m}") == "hello c" ]] || return 1
+		"${cxx}" ${m} "${dir}/hello.cpp" -o "${dir}/hello_cxx${m}" || return 1
+		[[ $("${TOOLCHAIN_BIN}/qemu_wrapper.sh" "${dir}/hello_cxx${m}") == "hello c++" ]] || return 1
+	done
+	rm -rf "${dir}"
+}
+
 # Print the lines of $1 that are not in the rest of the arguments.
 not_known() {
 	local list=${1} known=("${@:2}")
@@ -195,6 +213,11 @@ qemu_result=0
 set -x
 
 if [[ ${TEST_TOOLCHAIN-0} -eq 1 ]]; then
+	# A toolchain that cannot build and run hello world is not worth testing.
+	if ! smoke_test; then
+		echo "error: the toolchain failed the hello world smoke test" >&2
+		exit 1
+	fi
 	set +e
 	if [[ ${TEST_LLVM:-1} -eq 1 ]]; then
 		for opt in target-hexagon-v79-O2 O0 CodeSize MinSize O2; do
@@ -218,7 +241,28 @@ if [[ ${TEST_TOOLCHAIN-0} -eq 1 ]]; then
 	set -e
 fi
 
+# Failing tests are tolerated below, but a suite that did not run at all is
+# not: lit writes its JSON results and libc-test its REPORT only if they ran.
+not_run=0
+if [[ ${TEST_TOOLCHAIN-0} -eq 1 ]]; then
+	if [[ ${TEST_LLVM:-1} -eq 1 ]]; then
+		for opt in target-hexagon-v79-O2 O0 CodeSize MinSize O2 default; do
+			[[ -s "${RESULTS_DIR}/test_res_${opt}.json" ]] || {
+				echo "error: llvm-test-suite (${opt}) did not run" >&2
+				not_run=1
+			}
+		done
+	fi
+	if [[ ${TEST_LIBC:-1} -eq 1 && ! -e "${RESULTS_DIR}/libc_test_REPORT" ]]; then
+		echo "error: libc-test did not run" >&2
+		not_run=1
+	fi
+fi
+
 printf 'llvm: %s\nlibc: %s\nqemu: %s\n' "${llvm_result}" "${libc_result}" "${qemu_result}"
+if (( not_run )); then
+	exit 1
+fi
 if (( llvm_result != 0 || libc_result != 0 || qemu_result != 0 )); then
 	# Test failures are reported above and in the result files but do not
 	# fail the build unless asked to: set TEST_FAIL_ON_ERROR=1.
