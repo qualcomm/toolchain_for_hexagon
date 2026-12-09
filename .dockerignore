@@ -9,6 +9,10 @@
 !*.cmake
 !cmake/
 !hexagon-unknown-none-elf.cfg
+!hexagon-unknown-h2-elf.cfg
+!hexagon-h2.ld
+!build-h2-sysroot.sh
+!test_h2/
 !test_init/
 !build-toolchain.sh
 !hexagon-scs-crt1.c

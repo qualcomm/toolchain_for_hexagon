@@ -182,6 +182,9 @@ run_payload() {
     cp "${SCRIPT_DIR}"/*.cmake "${WORK_DIR}/"
     cp -a "${SCRIPT_DIR}/cmake" "${WORK_DIR}/"
     cp "${SCRIPT_DIR}/hexagon-unknown-none-elf.cfg" "${WORK_DIR}/"
+    cp "${SCRIPT_DIR}/build-h2-sysroot.sh" "${SCRIPT_DIR}/hexagon-unknown-h2-elf.cfg" \
+        "${SCRIPT_DIR}/hexagon-h2.ld" "${WORK_DIR}/"
+    cp -a "${SCRIPT_DIR}/test_h2" "${WORK_DIR}/"
     cp -a "${SCRIPT_DIR}/patches" "${WORK_DIR}/"
     cp -a "${SCRIPT_DIR}/test-suite-patches" "${WORK_DIR}/"
     cp -a "${SCRIPT_DIR}/test_init" "${WORK_DIR}/"

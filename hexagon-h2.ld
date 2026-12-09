@@ -1,0 +1,265 @@
+/*
+ * Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
+ * SPDX-License-Identifier: BSD-3-Clause
+ *
+ * Linker script for programs loaded by the H2 booter.  Derived from ELD's
+ * static-executable-h2-picolibc.lcs.template, with a larger main thread
+ * stack whose size, like the heap's, can be set with --defsym.  The
+ * constructor array bounds are inside .init_array, since ELD starts that
+ * writable section on a new page and crt0 would call the padding before it.
+ * The exception tables and personality routines are kept, since ELD's
+ * --gc-sections does not follow the references to them from .eh_frame.
+ */
+OUTPUT_FORMAT("elf32-littlehexagon", "elf32-bighexagon",
+	      "elf32-littlehexagon")
+OUTPUT_ARCH(hexagon)
+ENTRY(_start)
+SECTIONS
+{
+  /* Code starts. */
+
+  /* The load address comes from --section-start in the clang config file. */
+  .start          :
+  {
+    KEEP (*(.text.init.enter))
+    KEEP (*(.start))
+  } =0x00c0007f
+  . = ALIGN(4K);
+  .init           :
+  {
+    KEEP (*(.init))
+  } =0x00c0007f
+
+  .text           :
+  {
+    KEEP (*(.text.__gxx_personality_v0))
+    KEEP (*gcc_personality_v0.c.obj(.text))
+    *(.text.unlikely .text.*_unlikely)
+    *(.text.hot .text.hot.* .gnu.linkonce.t.hot.*)
+    *(.text .stub .text.* .gnu.linkonce.t.*)
+    . = ALIGN(16);
+    __start___lcxx_override = .;
+    *(__lcxx_override)
+    __stop___lcxx_override = .;
+  } =0x00c0007f
+
+  /* Need to pre-align so that the symbols come after padding */
+  . = ALIGN(8);
+  /* __bothinit_array_start/end pointers are used by Picolibc to
+   * call constructor functions, don't add unwanted sections in between.
+   *
+   * All constructor input sections (.preinit_array, .ctors, .init_array) are
+   * collected into a SINGLE output section so the linker cannot place an
+   * orphan section between them.  An orphan landing inside the
+   * [__bothinit_array_start, __bothinit_array_end) window would be walked by
+   * __libc_init_array() and called as a bogus constructor function pointer,
+   * faulting at startup.  Consolidating guarantees the window contains only
+   * genuine constructor pointers.
+   */
+  .init_array     :
+  {
+    PROVIDE_HIDDEN ( __bothinit_array_start = . );
+    PROVIDE_HIDDEN ( __preinit_array_start = . );
+    KEEP (*(.preinit_array))
+    PROVIDE_HIDDEN ( __preinit_array_end = . );
+
+    PROVIDE_HIDDEN ( __ctors_start = . );
+    KEEP (*( SORT_BY_INIT_PRIORITY(.ctors.*)))
+    KEEP (*(.ctors))
+    PROVIDE_HIDDEN ( __ctors_end = . );
+
+    PROVIDE_HIDDEN ( __init_array_start = . );
+    KEEP (*( SORT_BY_INIT_PRIORITY(.init_array.*)))
+    KEEP (*(.init_array))
+    PROVIDE_HIDDEN ( __init_array_end = . );
+    PROVIDE_HIDDEN ( __bothinit_array_end = . );
+  }
+
+  /* All destructor input sections (.dtors, .fini_array) are likewise
+   * collected into a SINGLE output section so no orphan section can be
+   * placed between the entries that the runtime walks at exit. */
+  .fini_array     :
+  {
+    PROVIDE_HIDDEN ( __dtors_start = . );
+    KEEP (*(SORT_BY_INIT_PRIORITY(.dtors.*)))
+    KEEP (*(.dtors))
+    PROVIDE_HIDDEN ( __dtors_end = . );
+
+    PROVIDE_HIDDEN ( __fini_array_start = . );
+    KEEP (*(SORT_BY_INIT_PRIORITY(.fini_array.*)))
+    KEEP (*(.fini_array))
+    KEEP (*(.fini_array*))
+    PROVIDE_HIDDEN ( __fini_array_end = . );
+  }
+
+  .fini           :
+  {
+    KEEP (*(.fini))
+  } =0x00c0007f
+  PROVIDE (__etext = .);
+  PROVIDE (_etext = .);
+  PROVIDE (etext = .);
+  . = ALIGN(4K);
+  /* Constants start. */
+  .rodata         :
+  {
+    *(.rodata.hot .rodata.hot.* .gnu.linkonce.r.hot.*)
+    *(.rodata .rodata.* .gnu.linkonce.r.*)
+  }
+  .eh_frame_hdr   :
+  {
+    __eh_frame_hdr_start = .;
+    KEEP (*(.eh_frame_hdr))
+    __eh_frame_hdr_end = .;
+  }
+  .eh_frame       :
+  {
+    __eh_frame_start = .;
+    KEEP (*(.eh_frame))
+    __eh_frame_end = .;
+  }
+  .gcc_except_table :
+  {
+    KEEP (*(.gcc_except_table *.gcc_except_table.*))
+  }
+
+  /* Thread Local Storage sections  */
+
+  . = ALIGN(8);
+  /* TLS Initialized Data */
+  .tdata          :
+  {
+    _TLS_START_ = .;
+    TLS_START = _TLS_START_;
+    /* Picolibc uses __tdata_* symbols to locate TLS template */
+    __tdata_source = .;
+    __tdata_start = __tdata_source;
+    *(.tdata .tdata.* *.gnu.linkonce.td.*)
+  }
+  _TLS_DATA_END_ = .;
+  __tdata_end = _TLS_DATA_END_;
+  __tdata_size = __tdata_end - __tdata_source;
+
+  /* TLS Uninitialized BSS */
+  .tbss           :
+  {
+    __tbss_start = .;
+    *(.tbss .tbss.* .gnu.linkonce.tb.*)
+    . = ALIGN(8);
+    __tbss_end = .;
+  }
+  _TLS_END_  = __tbss_end;
+  TLS_END = _TLS_END_;
+  __tbss_size = __tbss_end - __tbss_start;
+  __tbss_offset = __tbss_start - __tdata_start;
+
+  . = ALIGN(4K);
+
+  /* Picolibc expects TLS space for main thread to be allocated by linker script */
+  .tls_space :
+  {
+    __tls_base = .;
+    __tls_space_size = __tbss_end - __tdata_start;
+    . += __tls_space_size;
+  }
+
+  . = ALIGN(4K);
+  .data           :
+  {
+    *(.data.hot .data.hot.* .gnu.linkonce.d.hot.*)
+    *(.data .data.* .gnu.linkonce.d.*)
+    SORT(CONSTRUCTORS)
+  }
+  _edata = .; PROVIDE (edata = .);
+  . = ALIGN (64);
+  /* Small data start. */
+  . = ALIGN(4K);
+  .sdata          :
+  {
+    PROVIDE (_SDA_BASE_ = .);
+    *(.sdata.1 .sdata.1.* .gnu.linkonce.s.1.*)
+    *(.sdata.2 .sdata.2.* .gnu.linkonce.s.2.*)
+    *(.sdata.4 .sdata.4.* .gnu.linkonce.s.4.*)
+    *(.lit[a4] .lit[a4].* .gnu.linkonce.l[a4].*)
+    *(.sdata.8 .sdata.8.* .gnu.linkonce.s.8.*)
+    *(.lit8 .lit8.* .gnu.linkonce.l8.*)
+    *(.sdata.hot .sdata.hot.* .gnu.linkonce.s.hot.*)
+    *(.sdata .sdata.* .gnu.linkonce.s.*)
+  }
+  . = ALIGN (64);
+  .bss :
+  {
+    PROVIDE (__sbss_start = .);
+    PROVIDE (___sbss_start = .);
+    *(.dynsbss)
+    *(.sbss.1 .sbss.1.* .gnu.linkonce.sb.1.*)
+    *(.scommon.1 .scommon.1.*)
+    *(.sbss.2 .sbss.2.* .gnu.linkonce.sb.2.*)
+    *(.scommon.2 .scommon.2.*)
+    *(.sbss.4 .sbss.4.* .gnu.linkonce.sb.4.*)
+    *(.scommon.4 .scommon.4.*)
+    *(.sbss.8 .sbss.8.* .gnu.linkonce.sb.8.*)
+    *(.scommon.8 .scommon.8.*)
+    *(.sbss.hot .sbss.hot.* .gnu.linkonce.sb.hot.*)
+    *(.sbss .sbss.* .gnu.linkonce.sb.*)
+    *(.scommon .scommon.*)
+    PROVIDE (__sbss_end = .);
+    PROVIDE (___sbss_end = .);
+
+    *(.dynbss)
+    *(.bss.hot .bss.hot.* .gnu.linkonce.b.hot.*)
+    *(.bss .bss.* .gnu.linkonce.b.*)
+    *(COMMON)
+  }
+  __bss_start = ADDR(.bss);
+  __bss_end = ADDR(.bss) + SIZEOF(.bss);
+  __bss_size = SIZEOF(.bss);
+
+  . = ALIGN (64);
+  _end = .;
+  PROVIDE (end = .);
+
+  /* Picolibc looks for __heap* and __stack* symbols */
+
+  /*
+   * Heap is represented as a pair of address pointers only.
+   * No .heap section is created so the heap address space is not part of the
+   * ELF image and does not need to be zeroed at load time.
+   */
+  __heap_start = .;
+  __heap_end = __heap_start + (DEFINED(__heap_size_min) ? __heap_size_min : 0x4000000);
+  HEAP_SIZE = __heap_end - __heap_start;
+
+  /* Advance . past the heap so the stack region does not overlap heap memory */
+  . = __heap_end;
+
+  STACK_SIZE = DEFINED(__stack_size) ? __stack_size : 0x100000;
+  /* Define a stack region to make sure it fits in memory */
+  .stack (NOLOAD) :
+  {
+    . += STACK_SIZE;
+  }
+  __stack = .;
+
+  .hexagon.attributes 0 : { *(.hexagon.attributes) }
+  .comment       0 :  { *(.comment) }
+  /* DWARF debug sections.
+     Symbols in the DWARF debugging sections are relative to the beginning
+     of the section so we begin them at 0.  */
+  /* DWARF 1 */
+  .debug          0 :  { *(.debug) }
+  .line           0 :  { *(.line) }
+  .debug_aranges  0 :  { *(.debug_aranges) }
+  .debug_pubnames 0 :  { *(.debug_pubnames) }
+  /* DWARF 2 */
+  .debug_info     0 :  { *(.debug_info .gnu.linkonce.wi.*) }
+  .debug_abbrev   0 :  { *(.debug_abbrev) }
+  .debug_line     0 :  { *(.debug_line) }
+  .debug_frame    0 :  { *(.debug_frame) }
+  .debug_str      0 :  { *(.debug_str) }
+  .debug_loc      0 :  { *(.debug_loc) }
+  /* DWARF 3 */
+  .debug_pubtypes 0 :  { *(.debug_pubtypes) }
+  .debug_ranges   0 :  { *(.debug_ranges) }
+  /DISCARD/       :  { *(.note.GNU-stack) *(.gnu_debuglink) }
+}
