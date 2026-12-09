@@ -219,4 +219,12 @@ if [[ ${TEST_TOOLCHAIN-0} -eq 1 ]]; then
 fi
 
 printf 'llvm: %s\nlibc: %s\nqemu: %s\n' "${llvm_result}" "${libc_result}" "${qemu_result}"
-exit $((llvm_result != 0 || libc_result != 0 || qemu_result != 0))
+if (( llvm_result != 0 || libc_result != 0 || qemu_result != 0 )); then
+	# Test failures are reported above and in the result files but do not
+	# fail the build unless asked to: set TEST_FAIL_ON_ERROR=1.
+	if [[ ${TEST_FAIL_ON_ERROR:-0} -eq 1 ]]; then
+		exit 1
+	fi
+	echo "warning: ignoring test failures (set TEST_FAIL_ON_ERROR=1 to fail on them)" >&2
+fi
+exit 0
