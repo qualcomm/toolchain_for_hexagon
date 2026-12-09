@@ -23,7 +23,7 @@ git clone -q --branch=hexagon-2026.12.08 https://github.com/quic/buildroot/ &
 git clone -q --branch=hexagon-v1.2.6-oct-2026 https://github.com/quic/musl &
 git clone --depth=1 -q --branch=1.8.11 https://github.com/picolibc/picolibc &
 git clone -q --branch=v0.6.3 https://github.com/quic/hexagonMVM &
-git clone -q --branch=hexagon-sysemu-08-dec-2026 https://github.com/qualcomm/qemu &
+git clone -q --branch=hexagon-sysemu-09-dec-2026 https://github.com/qualcomm/qemu &
 git clone -q "${H2_REPO}" hexagon-hypervisor &
 
 wait
@@ -41,7 +41,7 @@ apply_repo_patches() {
 	done
 }
 apply_repo_patches llvm-project llvmorg-23.1.5
-apply_repo_patches qemu hexagon-sysemu-08-dec-2026
+apply_repo_patches qemu hexagon-sysemu-09-dec-2026
 apply_repo_patches buildroot hexagon-2026.12.08
 apply_repo_patches libc-test f2bac7711bec93467b73bec1465579ea0b8d5071
 
