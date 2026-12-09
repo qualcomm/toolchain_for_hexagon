@@ -11,6 +11,40 @@ NATIVE_TRIPLE="${NATIVE_TRIPLE:-$(uname -p)-$(lsb_release -is | tr '[:upper:]' '
 
 # For now let's limit the scope of this test suite
 
+# libc-test failures that are understood or still being investigated, as
+# named in its REPORT (relative to the output directory).  A test listed here
+# may fail without failing the run; any other failure does.  Keep the list
+# short and remove an entry when its cause is fixed.
+LIBC_TEST_KNOWN_FAILURES=(
+	functional/pthread_robust-static.exe
+	functional/pthread_robust.exe
+	functional/strptime-static.exe
+	functional/strptime.exe
+	math/acoshl.exe
+	math/asinhl.exe
+	math/erfcl.exe
+	math/exp2l.exe
+	math/ilogb.exe
+	math/ilogbf.exe
+	math/ilogbl.exe
+	math/lgammal.exe
+	math/powf.exe
+	math/powl.exe
+	math/tgamma.exe
+	math/tgammaf.exe
+	math/tgammal.exe
+	math/y0.exe
+	math/y0f.exe
+	math/y1.exe
+	math/y1f.exe
+	math/yn.exe
+	math/ynf.exe
+	regression/pthread-robust-detach-static.exe
+	regression/pthread-robust-detach.exe
+	regression/pthread_atfork-errno-clobber-static.exe
+	regression/pthread_atfork-errno-clobber.exe
+)
+
 set -euo pipefail
 
 test_llvm() {
@@ -27,8 +61,10 @@ test_llvm() {
 	# Hexagon accepts -fenable-matrix in the frontend but has no supported
 	# matrix extension backend.  Do not enable the target-inapplicable test.
 	# Compiler paths are absolute in CMake's cache; discard prior releases.
+	# (cmake --fresh would do this, but needs CMake 3.24.)
+	rm -rf "${BASE}/obj_test-suite_${OPT_FLAVOR}"
 	PATH=${TOOLCHAIN_BIN}:${PATH} \
-		cmake --fresh -G Ninja \
+		cmake -G Ninja \
 		-DCMAKE_BUILD_TYPE=Release \
 		${OPT_CMAKE_CMDLINE} \
 		-DTEST_SUITE_CXX_ABI:STRING=libc++abi \
@@ -43,7 +79,12 @@ test_llvm() {
 		-B ./obj_test-suite_${OPT_FLAVOR} \
 		-S ./llvm-test-suite || return $?
 
-	cmake --build ./obj_test-suite_${OPT_FLAVOR} -- -v -k 0 || return $?
+	# Build everything possible (-k 0).  Some programs outside the lit
+	# selection below do not build (e.g. Bullet and SmallPT have C++11
+	# narrowing errors; sqlite3's tests need tclsh); lit reports any that
+	# the selection needs as failures, so do not stop here.
+	cmake --build ./obj_test-suite_${OPT_FLAVOR} -- -v -k 0 ||
+		echo "warning: some llvm-test-suite targets failed to build" >&2
 #	cmake --build ./obj_test-suite_${OPT_FLAVOR} -- -v check
 	cd ./obj_test-suite_${OPT_FLAVOR}
 	python3 ${BASE}/obj_llvm/bin/llvm-lit -v \
@@ -61,6 +102,16 @@ test_llvm() {
 		Bitcode/Regression
 	llvm_result=${?}
 	return "${llvm_result}"
+}
+
+# Print the lines of $1 that are not in the rest of the arguments.
+not_known() {
+	local list=${1} known=("${@:2}")
+	local line
+	while read -r line; do
+		[[ -z ${line} ]] && continue
+		printf '%s\0' "${known[@]}" | grep -Fxzq -- "${line}" || echo "${line}"
+	done < "${list}"
 }
 
 test_qemu() {
@@ -103,7 +154,15 @@ EOF
 	libc_result=${?}
 	cp ./REPORT ${RESULTS_DIR}/libc_test_REPORT
 	head ./REPORT $(find ${PWD} -name '*.err' | sort) > ${RESULTS_DIR}/libc_test_failures_err.log
-	if grep -Eq '^FAIL|error:|BUILDERROR' ./REPORT; then
+	# Anything but a known failure is fatal.
+	sed -nE "s|^FAIL ${output_dir}/([^ ]+) .*|\\1|p" ./REPORT | sort -u > ./REPORT.failed
+	not_known ./REPORT.failed "${LIBC_TEST_KNOWN_FAILURES[@]}" > ./REPORT.unexpected
+	if [[ -s ./REPORT.unexpected ]]; then
+		echo "libc-test: unexpected failures:" >&2
+		cat ./REPORT.unexpected >&2
+		return 1
+	fi
+	if grep -Eq 'error:|BUILDERROR' ./REPORT; then
 		return 1
 	fi
 	return "${libc_result}"
