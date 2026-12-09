@@ -24,7 +24,7 @@ LSF_QUEUE="${LSF_QUEUE:-normal}"
 HOST_CLANG=/pkg/qct/software/llvm/build_tools/clang+llvm-16.0.0-x86_64-linux-gnu-ubuntu-18.04
 
 # Toolchain version and source URLs — keep in sync with Dockerfile
-VER=23.1.5
+VER=23.1.6
 # llvmorg-${VER} carries the sanitizer_common struct-stat64-on-musl fix
 # needed to build RTSan/TySan/Scudo/GWP-ASan for hexagon (see
 # cmake/caches/hexagon-stage0.cmake).

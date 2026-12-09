@@ -11,8 +11,8 @@ H2_REPO=${H2_REPO:-https://github.com/qualcomm/hexagon-hypervisor.git}
 H2_REF=${H2_REF:-update_20261121}
 
 echo Cloning repos into "${SRC_DIR}":
-git clone -q --branch=llvmorg-23.1.5 https://github.com/llvm/llvm-project &
-git clone -q --branch=llvmorg-23.1.5 https://github.com/llvm/llvm-test-suite &
+git clone -q --branch=llvmorg-23.1.6 https://github.com/llvm/llvm-project &
+git clone -q --branch=llvmorg-23.1.6 https://github.com/llvm/llvm-test-suite &
 git clone --depth=1 -q --branch=bcain-hexagon-dec06-2026 https://git.kernel.org/pub/scm/linux/kernel/git/bcain/linux.git linux &
 git clone --depth=1 -q https://github.com/python/cpython &
 git clone -q git://repo.or.cz/libc-test &
@@ -40,7 +40,7 @@ apply_repo_patches() {
 		patch -d "${repo}" -p1 -s < "${patch}"
 	done
 }
-apply_repo_patches llvm-project llvmorg-23.1.5
+apply_repo_patches llvm-project llvmorg-23.1.6
 apply_repo_patches qemu hexagon-sysemu-09-dec-2026
 apply_repo_patches buildroot hexagon-2026.12.08
 apply_repo_patches libc-test f2bac7711bec93467b73bec1465579ea0b8d5071
