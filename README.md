@@ -25,7 +25,7 @@ versions to use as a basis.
 
 Once the source repos are setup, build the toolchain using `build-toolchain.sh`.
 
-The current component pins are LLVM 23.1.5, QEMU
+The current component pins are LLVM 23.1.6, QEMU
 `hexagon-sysemu-09-dec-2026`, musl `hexagon-v1.2.6-oct-2026`, Linux
 `bcain-hexagon-dec06-2026`, Buildroot `hexagon-2026.12.08`, and hexagonMVM
 `v0.6.3`, eld `release/23.1.5.1`, and H2 `update_20261121`

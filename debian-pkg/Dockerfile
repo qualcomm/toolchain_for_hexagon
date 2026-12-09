@@ -14,7 +14,7 @@ FROM ubuntu:24.04
 ARG DEBIAN_FRONTEND=noninteractive
 
 # ── Build arguments (override at build time) ────────────────────────
-ARG VER=23.1.5
+ARG VER=23.1.6
 ARG LLVM_SRC_URL=https://github.com/llvm/llvm-project/archive/llvmorg-${VER}.tar.gz
 ARG MUSL_SRC_URL=https://github.com/quic/musl/archive/hexagon-v1.2.6-oct-2026.tar.gz
 ARG LINUX_SRC_URL=https://git.kernel.org/pub/scm/linux/kernel/git/bcain/linux.git/snapshot/linux-bcain-hexagon-dec06-2026.tar.gz
