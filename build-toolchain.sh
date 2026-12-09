@@ -127,7 +127,7 @@ build_llvm_clang() {
 add_symlinks() {
     linkdir=${1}
 
-	for triple in hexagon-unknown-linux-musl hexagon-unknown-none-elf hexagon-unknown-qurt hexagon-linux-musl hexagon-none-elf hexagon-qurt hexagon
+	for triple in hexagon-unknown-linux-musl hexagon-unknown-none-elf hexagon-unknown-qurt hexagon-unknown-h2-elf hexagon-linux-musl hexagon-none-elf hexagon-qurt hexagon-h2-elf hexagon
 	do
 		ln -sf --relative ${linkdir}/llvm-size ${linkdir}/${triple}-size
 		ln -sf --relative ${linkdir}/llvm-strip ${linkdir}/${triple}-strip
@@ -144,7 +144,7 @@ add_symlinks() {
 		fi
 	done
 
-	for triple in hexagon-unknown-linux-musl hexagon-unknown-none-elf hexagon-unknown-qurt hexagon-linux-musl hexagon-none-elf hexagon-qurt hexagon
+	for triple in hexagon-unknown-linux-musl hexagon-unknown-none-elf hexagon-unknown-qurt hexagon-unknown-h2-elf hexagon-linux-musl hexagon-none-elf hexagon-qurt hexagon-h2-elf hexagon
 	do
 		ln -sf --relative ${linkdir}/clang ${linkdir}/${triple}-clang
 		ln -sf --relative ${linkdir}/clang ${linkdir}/${triple}-clang++
@@ -609,6 +609,24 @@ install_baremetal_cfg() {
 	ln -sf hexagon-unknown-none-elf.cfg ${TOOLCHAIN_BIN}/hexagon.cfg
 }
 
+build_h2_sysroot() {
+	TOOLCHAIN_DIR=${TOOLCHAIN_INSTALL}/${NATIVE_TRIPLE} \
+		SRC_DIR=${BASE} \
+		BUILD_DIR=${BASE}/obj_h2 \
+		HEX_ARCH_VERSIONS="${HEX_ARCH_VERSIONS}" \
+		${BASE}/build-h2-sysroot.sh || return 1
+
+	if [[ "${IN_CONTAINER-0}" -eq 1 ]]; then
+		rm -rf ${BASE}/obj_h2
+	fi
+}
+
+test_h2_sysroot() {
+	TOOLCHAIN_DIR=${TOOLCHAIN_INSTALL}/${NATIVE_TRIPLE} \
+		BOOTER_DIR=${RESULTS_DIR}/hexagon-hypervisor \
+		${BASE}/test_h2/run.sh v68 v73 v81
+}
+
 purge_builds() {
 	rm -rf ${BASE}/obj_*/
 }
@@ -725,11 +743,19 @@ populate_sanitizer_multilibs
 build_picolibc
 install_baremetal_cfg
 
+# Sysroot for programs run by the H2 booter.  Non-fatal: no other target
+# depends on it.
+if ! build_h2_sysroot; then
+	H2_SYSROOT_FAILED=1
+	echo "WARNING: build_h2_sysroot failed; --target=hexagon-h2-elf will NOT link." >&2
+fi
+
 RESOURCE_DIR=$(${TOOLCHAIN_BIN}/clang --print-resource-dir)
 for t in ${CROSS_ALL}
 do
 	cp -ra ${TOOLCHAIN_INSTALL}/${NATIVE_TRIPLE}/target ${TOOLCHAIN_INSTALL}/${t}
 	cp ${TOOLCHAIN_BIN}/hexagon-unknown-none-elf.cfg ${TOOLCHAIN_INSTALL}/${t}/bin/ 2>/dev/null || true
+	cp ${TOOLCHAIN_BIN}/hexagon-unknown-h2-elf.cfg ${TOOLCHAIN_INSTALL}/${t}/bin/ 2>/dev/null || true
 	ln -sf hexagon-unknown-none-elf.cfg ${TOOLCHAIN_INSTALL}/${t}/bin/hexagon.cfg 2>/dev/null || true
 
 	# install-builtins/install-runtimes-hexagon-unknown-linux-musl only ever
@@ -747,6 +773,10 @@ do
 	cp -a ${RESOURCE_DIR}/lib/hexagon-unknown-linux-musl/. ${CROSS_RESOURCE_DIR}/lib/hexagon-unknown-linux-musl/
 done
 build_qemu
+
+if [[ -z ${H2_SYSROOT_FAILED-} ]] && ! test_h2_sysroot; then
+	echo "WARNING: programs built against the H2 sysroot failed to run." >&2
+fi
 
 cd ${BASE}
 

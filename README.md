@@ -35,6 +35,61 @@ The current component pins are LLVM 23.1.6, QEMU
 Set `LINUX_OVERRIDE_SRCDIR` to a local Linux checkout to avoid fetching
 another kernel copy.
 
+### H2 guest programs
+
+`build-toolchain.sh` also builds a sysroot for C and C++ programs that the H2
+hypervisor's `booter` loads, using picolibc 1.8.12, libc++ and the H2
+libraries (`build-h2-sysroot.sh`; it requires ELD).  Use the
+`hexagon-h2-elf` target:
+
+```
+hexagon-h2-elf-clang++ -mv68 hello.cpp -o hello
+qemu-system-hexagon -M virt -cpu v68 -display none -kernel booter_v68 \
+    -semihosting-config enable=on,target=native,arg=booter,arg=hello
+```
+
+The main thread's stack (default 1MB) and the heap (default 64MB) can be sized
+with `-Wl,--defsym=__stack_size=N` and `-Wl,--defsym=__heap_size_min=N`.
+
+#### Gaps in H2
+
+These come from the H2 guest libraries.
+
+**Time is not real time.**  H2 derives every clock from the processor cycle
+count, at about 1 microsecond per cycle, and `nanosleep` spins on that clock.
+
+* `nanosleep`, `sleep`, `std::this_thread::sleep_for` and timed condition
+  variable waits end hundreds of times too early: a 100ms `nanosleep` took
+  0.3ms in QEMU.  They keep their hardware thread busy while they wait.
+* Intervals measured with `clock_gettime` or `std::chrono` are not usable.
+* There is no wall clock: `CLOCK_REALTIME` and `system_clock` start at boot.
+
+**`pthread_rwlock` is not implemented.**
+
+* The lock, try-lock and unlock functions return `ENOSYS` without locking
+  anything, while `pthread_rwlock_init` succeeds.  Code that ignores the
+  return values runs unprotected.  `pthread_rwlock_destroy` does not exist.
+* libunwind guards its cache of unwind entries with one of these locks and, as
+  built here, ignores the failure silently.  The cache serves functions that
+  are missing from `.eh_frame_hdr`, so threads that unwind through such
+  functions at the same time can race.
+* `std::mutex` and `std::shared_mutex` are not affected.
+
+**`chdir` does not exist.**
+
+* Programs that call `chdir` or `std::filesystem::current_path(path)` do not
+  link.
+* Other `std::filesystem` operations, such as `exists`, `remove` and
+  `directory_iterator`, share an object file in libc++ with `current_path`.
+  Link programs that use them with `-Wl,--gc-sections`.
+
+#### Other limitations
+
+* `std::random_device` is not available.
+* QEMU does not implement directory listing (`opendir`, `directory_iterator`).
+* `ld.eld` warns about undefined weak symbols such as `_ZTH5errno`.  The
+  warnings are harmless.
+
 > [!IMPORTANT]
 > Note that build-toolchain.sh often makes assumptions about the source repos such
 > that you should only expect it to work if you check out the known-good git refs

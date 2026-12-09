@@ -125,6 +125,8 @@ ENV CROSS_TRIPLES_PIC "x86_64-linux-gnu aarch64-linux-gnu"
 # implementations causes link failures (llvm-config.exe, llvm-ar.exe, etc.)
 ENV CROSS_TRIPLES_DYLIB ""
 ADD build-toolchain.sh tar-strip-symlink-modes.py /root/hexagon-toolchain/
+ADD build-h2-sysroot.sh hexagon-unknown-h2-elf.cfg hexagon-h2.ld /root/hexagon-toolchain/
+ADD test_h2 /root/hexagon-toolchain/test_h2/
 RUN cd /root/hexagon-toolchain && ./build-toolchain.sh ${ARTIFACT_TAG}
 
 ADD build-buildroot.sh /root/hexagon-toolchain/build-buildroot.sh

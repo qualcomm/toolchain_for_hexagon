@@ -17,6 +17,10 @@ set(CLANG_LINKS_TO_CREATE
   hexagon-qurt-clang
   hexagon-unknown-qurt-clang++
   hexagon-unknown-qurt-clang
+  hexagon-h2-elf-clang++
+  hexagon-h2-elf-clang
+  hexagon-unknown-h2-elf-clang++
+  hexagon-unknown-h2-elf-clang
   clang++
   clang-cl
   clang-cpp
