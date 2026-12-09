@@ -1,0 +1,50 @@
+From 99626a88ebf4c4b8fe20f69c4b6e4a9d3d621678 Mon Sep 17 00:00:00 2001
+From: Brian Cain <brian.cain@oss.qualcomm.com>
+Date: Tue, 8 Dec 2026 21:26:19 -0600
+Subject: [PATCH] h2: angel: build against picolibc
+
+---
+ libs/syscall/angel/src/open.c         | 2 --
+ libs/syscall/angel/src/sys_closedir.c | 2 ++
+ libs/syscall/angel/src/sys_readdir.c  | 2 ++
+ 3 files changed, 4 insertions(+), 2 deletions(-)
+
+diff --git a/libs/syscall/angel/src/open.c b/libs/syscall/angel/src/open.c
+index 9e517354..9b66f7bc 100644
+--- a/libs/syscall/angel/src/open.c
++++ b/libs/syscall/angel/src/open.c
+@@ -106,5 +106,3 @@ sys_call_ret_t sys_open_internal(const char *name, t_mode_t mode)
+ fd_t sys_open(const char *name, t_mode_t mode) {
+ 	return sys_open_internal(name, mode).ret_value;
+ }
+-
+-_STD_END
+diff --git a/libs/syscall/angel/src/sys_closedir.c b/libs/syscall/angel/src/sys_closedir.c
+index 8368e78c..9f687dfb 100644
+--- a/libs/syscall/angel/src/sys_closedir.c
++++ b/libs/syscall/angel/src/sys_closedir.c
+@@ -3,6 +3,8 @@
+  * SPDX-License-Identifier: BSD-3-Clause-Clear
+  */
+ 
++#include <stdint.h>
++
+ #include "allsyscalls.h"
+ 
+ sys_call_ret_t sys_closedir_internal(int dir) {
+diff --git a/libs/syscall/angel/src/sys_readdir.c b/libs/syscall/angel/src/sys_readdir.c
+index c053c75a..48b11b3a 100644
+--- a/libs/syscall/angel/src/sys_readdir.c
++++ b/libs/syscall/angel/src/sys_readdir.c
+@@ -3,6 +3,8 @@
+  * SPDX-License-Identifier: BSD-3-Clause-Clear
+  */
+ 
++#include <stdint.h>
++
+ #include "allsyscalls.h"
+ 
+ sys_call_ret_t sys_readdir_internal(int dir, dirent_internal *dptr) {
+-- 
+2.34.1
+

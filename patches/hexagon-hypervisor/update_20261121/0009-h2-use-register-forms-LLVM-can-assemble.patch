@@ -1,0 +1,239 @@
+From 97152aaa3d567a912727226373a6b33ee788a57b Mon Sep 17 00:00:00 2001
+From: Brian Cain <brian.cain@oss.qualcomm.com>
+Date: Tue, 8 Dec 2026 21:26:19 -0600
+Subject: [PATCH] h2: use register forms LLVM can assemble
+
+LLVM does not know several PMU and scheduler register names, nor the
+user DMA instructions.  Name those registers by number and emit the DMA
+instructions as encodings, which both LLVM and Hexagon Tools accept, so
+the same sources build with either.
+---
+ kernel/event/popup/popup.v4opt.S              |  6 +--
+ .../futex/futex_common/futex_common.v4opt.S   |  4 +-
+ kernel/sched/dosched/dosched.v68opt.S         |  4 +-
+ kernel/util/hw/hw.h                           | 48 ++++++++++---------
+ kernel/vm/vmint/vmint.v4opt.S                 |  8 ++--
+ 5 files changed, 37 insertions(+), 33 deletions(-)
+
+diff --git a/kernel/event/popup/popup.v4opt.S b/kernel/event/popup/popup.v4opt.S
+index f1cbf079..5727f403 100644
+--- a/kernel/event/popup/popup.v4opt.S
++++ b/kernel/event/popup/popup.v4opt.S
+@@ -51,7 +51,7 @@ FUNC_START H2K_popup_int .text.int.popup .p2align 5
+ 
+ 	{
+ 		HEAD = memw(READY+PRIO<<#2)
+-		BESTWAIT = bestwait
++		BESTWAIT = s23
+ 		if (cmp.eq(HEAD.new,#0)) jump:nt .Lempty_entry // this saves us 1 cycle for non cluster sched. 
+ 	}
+ 	{
+@@ -60,7 +60,7 @@ FUNC_START H2K_popup_int .text.int.popup .p2align 5
+ 		BESTWAIT = minu(BESTWAIT, PRIO)
+ 	}
+ 	{
+-		bestwait = BESTWAIT
++		s23 = BESTWAIT
+ 		memw(HEAD+#4) = ME		// *ring->prev = node
+ 		memw(PREV+#0) = ME
+ 		READY_VALID_WORD = setbit(READY_VALID_WORD,BITIDX)
+@@ -81,7 +81,7 @@ FUNC_START H2K_popup_int .text.int.popup .p2align 5
+ 	}
+ 	{
+ 		READY_VALID_WORD = setbit(READY_VALID_WORD,BITIDX)
+-		bestwait = BESTWAIT
++		s23 = BESTWAIT
+ 	}
+ 	{
+ 		memw(READY_VALID+WIDX<<#2) = READY_VALID_WORD
+diff --git a/kernel/futex/futex_common/futex_common.v4opt.S b/kernel/futex/futex_common/futex_common.v4opt.S
+index a82ad992..6ed02e32 100644
+--- a/kernel/futex/futex_common/futex_common.v4opt.S
++++ b/kernel/futex/futex_common/futex_common.v4opt.S
+@@ -139,7 +139,7 @@ FUNC_START H2K_futex_hash_remove_one  .text.core.futex  .p2align  5
+ 		if (p0) memw(RINGPTR) = NEXT
+ 		NEWPRIO = memub(CUR+#CONTEXT_prio)
+ 		PREV_NEXT = combine(CUR,CUR)	// in case empty
+-		BESTWAIT = bestwait
++		BESTWAIT = s23
+ 	}
+ 	{
+ 		BESTWAIT = minu(BESTWAIT, NEWPRIO)
+@@ -166,7 +166,7 @@ FUNC_START H2K_futex_hash_remove_one  .text.core.futex  .p2align  5
+ 		TMP2 = addasl(READYVALIDS, WIDX, #2)
+ 	}
+ 	{
+-		bestwait = BESTWAIT
++		s23 = BESTWAIT
+ 		memw(TMP2) |= TMP
+ 		r0 = CUR
+ 		jumpr r31
+diff --git a/kernel/sched/dosched/dosched.v68opt.S b/kernel/sched/dosched/dosched.v68opt.S
+index 9d4f327f..c8fe4d15 100644
+--- a/kernel/sched/dosched/dosched.v68opt.S
++++ b/kernel/sched/dosched/dosched.v68opt.S
+@@ -154,7 +154,7 @@ FUNC_START H2K_dosched .text.core.dosched .p2align 2
+ 
+ 	/*
+ 	 * NON-EMPTY (!p1): PRIO's bit stays set, so PRIO is still the best
+-	 *   priority: bestwait = PRIO, skip the clear and the rescan.
++	 *   priority: s23 = PRIO, skip the clear and the rescan.
+ 	 * EMPTY (p1): ready[prio] = NULL; fall through to clear PRIO's bit.
+ 	 */
+ 	{
+@@ -224,7 +224,7 @@ FUNC_START H2K_dosched .text.core.dosched .p2align 2
+ 
+ .Lset_bestwait:
+ 	{
+-		bestwait = PRIO
++		s23 = PRIO
+ 		memb(NEW+#CONTEXT_hthread) = HTHREAD		// new->hthread = hthread (r1 before r1 = new)
+ 		r1 = NEW					// H2K_switch(me, new)
+ 		jump H2K_switch
+diff --git a/kernel/util/hw/hw.h b/kernel/util/hw/hw.h
+index 9175ec19..c5c6f9dc 100644
+--- a/kernel/util/hw/hw.h
++++ b/kernel/util/hw/hw.h
+@@ -371,32 +371,35 @@ static inline int IS_BKL_LOCKED(void)
+ }
+ 
+ 
+-#define MAKE_SETGET(REG) \
++#define MAKE_SETGET_AS(REG, ASMREG) \
+ static inline u32_t H2K_get_##REG() \
+-{ u32_t ret; asm volatile (" %0 = " #REG : "=r"(ret)); return ret; } \
++{ u32_t ret; asm volatile (" %0 = " ASMREG : "=r"(ret)); return ret; } \
+ static inline void H2K_set_##REG(u32_t val) \
+-{ asm volatile ( #REG " = %0" : : "r"(val)); }
++{ asm volatile ( ASMREG " = %0" : : "r"(val)); }
+ 
++#define MAKE_SETGET(REG) MAKE_SETGET_AS(REG, #REG)
+ 
+-MAKE_SETGET(pmucfg)
++
++MAKE_SETGET_AS(pmucfg, "s58")
+ MAKE_SETGET(pmuevtcfg)
+-MAKE_SETGET(pmuevtcfg1)
+-MAKE_SETGET(pmustid0)
+-MAKE_SETGET(pmustid1)
++MAKE_SETGET_AS(pmuevtcfg1, "s54")
++MAKE_SETGET_AS(pmustid0, "s53")
++MAKE_SETGET_AS(pmustid1, "s55")
+ MAKE_SETGET(pmucnt0)
+ MAKE_SETGET(pmucnt1)
+ MAKE_SETGET(pmucnt2)
+ MAKE_SETGET(pmucnt3)
+-MAKE_SETGET(pmucnt4)
+-MAKE_SETGET(pmucnt5)
+-MAKE_SETGET(pmucnt6)
+-MAKE_SETGET(pmucnt7)
++MAKE_SETGET_AS(pmucnt4, "s44")
++MAKE_SETGET_AS(pmucnt5, "s45")
++MAKE_SETGET_AS(pmucnt6, "s46")
++MAKE_SETGET_AS(pmucnt7, "s47")
+ MAKE_SETGET(elr)
+ MAKE_SETGET(gp)
+ 
+ MAKE_SETGET(ccr)
+ 
+ #undef MAKE_SETGET
++#undef MAKE_SETGET_AS
+ 
+ static inline void H2K_dccleana(void *ptr)
+ {
+@@ -422,44 +425,45 @@ static inline void H2K_l2unlock()
+ 
+ #if ARCHV >= 68
+ static inline u32_t H2K_dmtlbsynch() {
+-	u32_t ret;
+-	asm volatile ("%0 = dmtlbsynch;":"=r" (ret));
++	register u32_t ret asm("r0");
++	asm volatile (".word 0xa800c1e0 // r0 = dmtlbsynch" : "=r" (ret));
+ 	return(ret);
+ }
+ 
+ static inline u32_t H2K_dmcfgrd(u32_t index) {
+-	u32_t ret;
+-	asm volatile ("%0 = dmcfgrd(%1);" : "=r" (ret) : "r" (index));
+-	return(ret);
++	register u32_t reg asm("r0") = index;
++	asm volatile (".word 0xa800c0a0 // r0 = dmcfgrd(r0)" : "+r" (reg));
++	return(reg);
+ }
+ 
+ static inline void H2K_dmcfgwr(u32_t index, u32_t data) {
+-
+-	asm volatile ("dmcfgwr(%0, %1);" : : "r" (index), "r" (data));
++	register u32_t r_index asm("r0") = index;
++	register u32_t r_data asm("r1") = data;
++	asm volatile (".word 0xa800c1c0 // dmcfgwr(r0, r1)" : : "r" (r_index), "r" (r_data));
+ }
+ 
+ static inline u32_t H2K_get_bestwait()
+ {
+ 	u32_t ret;
+-	asm volatile ("%0 = bestwait; \n" : "=r" (ret));
++	asm volatile ("%0 = s23; \n" : "=r" (ret));
+ 	return(ret);
+ }
+ 
+ static inline void H2K_set_bestwait(u32_t priority_mask)
+ {
+-	asm volatile (" bestwait = %0; \n" : : "r" (priority_mask));
++	asm volatile (" s23 = %0; \n" : : "r" (priority_mask));
+ }
+ 
+ static inline u32_t H2K_get_schedcfg()
+ {
+ 	u32_t ret;
+-	asm volatile ("%0 = schedcfg; \n" : "=r" (ret));
++	asm volatile ("%0 = s25; \n" : "=r" (ret));
+ 	return(ret);
+ }
+ 
+ static inline void H2K_set_schedcfg(u32_t val)
+ {
+-	asm volatile (" schedcfg = %0; \n" : : "r" (val));
++	asm volatile (" s25 = %0; \n" : : "r" (val));
+ }
+ #endif
+ 
+diff --git a/kernel/vm/vmint/vmint.v4opt.S b/kernel/vm/vmint/vmint.v4opt.S
+index 3bfe4f4d..cfdf0a83 100644
+--- a/kernel/vm/vmint/vmint.v4opt.S
++++ b/kernel/vm/vmint/vmint.v4opt.S
+@@ -56,7 +56,7 @@ FUNC_START H2K_vm_int_deliver_locked .text.vm.int .p2align 2 // deliver(vmblock,
+ 		READYVALIDS = add(H2K_GP,#KG_ready_valids)
+ 	}
+ 	{
+-		BESTWAIT = bestwait
++		BESTWAIT = s23
+ 		WORDIDX_BITIDX = bitsplit(PRIO,#5)
+ 		PREV_NEXT = combine(THREAD,THREAD)
+ 		READYHEAD = memw(READY+PRIO<<#2)
+@@ -79,7 +79,7 @@ FUNC_START H2K_vm_int_deliver_locked .text.vm.int .p2align 2 // deliver(vmblock,
+ 		memw(PREV+#CONTEXT_next) = THREAD
+ 	}
+ 	{
+-		bestwait = BESTWAIT
++		s23 = BESTWAIT
+ 		memw(NEXT+#CONTEXT_prev) = THREAD
+ 		memw(READYVALIDS+WORDIDX<<#2) = MASK
+ 		jumpr r31
+@@ -90,11 +90,11 @@ FUNC_START H2K_vm_int_deliver_locked .text.vm.int .p2align 2 // deliver(vmblock,
+ 		memd(THREAD+#CONTEXT_next) = PREV_NEXT
+ 		memw(READY+PRIO<<#2) = THREAD
+ 	}
+-		BESTWAIT = bestwait
++		BESTWAIT = s23
+ 		BESTWAIT = minu(BESTWAIT, PRIO)
+ 	{
+ 		memw(READYVALIDS+WORDIDX<<#2) = MASK
+-		bestwait = BESTWAIT
++		s23 = BESTWAIT
+ 		jumpr r31
+ 	}
+ #undef WORDIDX_BITIDX
+-- 
+2.34.1
+
