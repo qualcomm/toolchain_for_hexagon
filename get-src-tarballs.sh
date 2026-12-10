@@ -95,6 +95,7 @@ get_src_tarballs() {
 	mkdir buildroot
 	cd buildroot
 	tar xf ../buildroot.tar.xz --strip-components=1 --no-same-permissions
+	rm ../buildroot.tar.xz
 	echo ${BUILDROOT_SRC_URL} > ${MANIFEST_DIR}/buildroot.txt
 	apply_patches buildroot "${BUILDROOT_PATCH_TAG:-hexagon-2026.12.09}"
 	cd -
@@ -103,6 +104,7 @@ get_src_tarballs() {
 	mkdir linux
 	cd linux
 	tar xf ../linux.tar.xz --strip-components=1 --no-same-permissions
+	rm ../linux.tar.xz
 	echo ${LINUX_SRC_URL} > ${MANIFEST_DIR}/linux.txt
 	cd -
 

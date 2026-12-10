@@ -259,6 +259,12 @@ if [[ ${TEST_TOOLCHAIN-0} -eq 1 ]]; then
 	fi
 fi
 
+# The results are in RESULTS_DIR.  In a container, remove the test build trees
+# so that they do not become part of the image layer.
+if [[ ${IN_CONTAINER-0} -eq 1 ]]; then
+	rm -rf "${BASE}"/obj_test-suite_* "${BASE}"/obj_test-libc_*
+fi
+
 printf 'llvm: %s\nlibc: %s\nqemu: %s\n' "${llvm_result}" "${libc_result}" "${qemu_result}"
 if (( not_run )); then
 	exit 1
