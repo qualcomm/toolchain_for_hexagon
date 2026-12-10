@@ -3,49 +3,81 @@
 #  Copyright (c) 2026, Qualcomm Innovation Center, Inc. All rights reserved.
 #  SPDX-License-Identifier: BSD-3-Clause
 
-# Build the H2 hypervisor and QEMU's loadlinux firmware with the
-# Hexagon SDK.  H2 deliberately does not use the LLVM toolchain built by this
-# repository: its build expects hexagon-clang and hexagon-strip from the SDK.
+# Build the H2 hypervisor's booter and QEMU's loadlinux firmware with the
+# toolchain built by this repository, against the H2 sysroot that
+# build-h2-sysroot.sh installs into it.
+#
+#   TOOLCHAIN_DIR  installed toolchain (the directory holding bin/)
+#   H2_DIR         H2 source checkout
+#   ARTIFACT_BASE, ARTIFACT_TAG
+#                  the firmware goes to
+#                  ${ARTIFACT_BASE}/${ARTIFACT_TAG}/hexagon-hypervisor
 
 set -euo pipefail
 
+: "${TOOLCHAIN_DIR:?TOOLCHAIN_DIR must name the installed toolchain}"
 : "${ARTIFACT_BASE:?ARTIFACT_BASE must name the artifact root}"
 : "${ARTIFACT_TAG:?ARTIFACT_TAG must name the artifact directory}"
 
-SDK_ROOT=${HEXAGON_SDK_ROOT:-/opt/Hexagon_SDK}
+TOOLCHAIN_BIN=$(realpath "${TOOLCHAIN_DIR}/bin")
 H2_DIR="${H2_DIR:-$(pwd)/hexagon-hypervisor}"
 OUTPUT_DIR="${ARTIFACT_BASE}/${ARTIFACT_TAG}/hexagon-hypervisor"
-
-sdk_clang=$(find "${SDK_ROOT}" \( -type f -o -type l \) -name hexagon-clang -print -quit)
-sdk_strip=$(find "${SDK_ROOT}" \( -type f -o -type l \) -name hexagon-strip -print -quit)
-if [[ -z ${sdk_clang} || -z ${sdk_strip} ]]; then
-    echo "error: Hexagon SDK tools were not found below ${SDK_ROOT}" >&2
-    exit 1
-fi
-export PATH="$(dirname "${sdk_clang}"):$(dirname "${sdk_strip}"):${PATH}"
 
 if [[ ! -d ${H2_DIR} ]]; then
     echo "error: H2 source directory is missing: ${H2_DIR}" >&2
     exit 1
 fi
 
+# The config file for H2 programs also places .start at booter's guest load
+# address.  The firmware images set their own addresses, and with .start held
+# there a SoC loadlinux grows to more than 2GB.  Use the same settings without
+# that line.
+firmware_cfg=$(mktemp --suffix=.cfg)
+trap 'rm -f "${firmware_cfg}"' EXIT
+sed -e '/^-Wl,--section-start=\.start=/d' \
+    -e "s|<CFGDIR>|${TOOLCHAIN_BIN}|g" \
+    "${TOOLCHAIN_BIN}/hexagon-unknown-h2-elf.cfg" >"${firmware_cfg}"
+
+export PATH="${TOOLCHAIN_BIN}:${PATH}"
+cc_args="--target=hexagon-h2-elf --no-default-config --config=${firmware_cfg}"
+
+# H2's makefiles name the Hexagon SDK tools; override them.  QURT_LIB and
+# _HDR_TREE_DIRS leave the QuRT compatibility layer out, and H2 writes
+# "if !p0 jump", which LLVM accepts with a diagnostic.
+h2_tools=(
+    CC="${TOOLCHAIN_BIN}/clang ${cc_args}"
+    CXX="${TOOLCHAIN_BIN}/clang++ ${cc_args}"
+    AS="${TOOLCHAIN_BIN}/clang ${cc_args}"
+    LD="${TOOLCHAIN_BIN}/clang ${cc_args}"
+    AR="${TOOLCHAIN_BIN}/llvm-ar"
+    RANLIB="${TOOLCHAIN_BIN}/llvm-ranlib"
+    ELFCOPY="${TOOLCHAIN_BIN}/llvm-objcopy"
+    OBJDUMP="${TOOLCHAIN_BIN}/llvm-objdump"
+    PICOLIBC=1
+    PICOLIBC_CC_PATH="${TOOLCHAIN_BIN}/clang"
+    QURT_LIB=
+    _HDR_TREE_DIRS=syscall/angel/include
+    H2K_EXTRA_CFLAGS=-Wno-error=inline-asm
+    H2_EXTRA_CFLAGS=-Wno-error=inline-asm
+)
+
 mkdir -p "${OUTPUT_DIR}"
 
 for archv in 68 73 81; do
     # Keep each architecture independent: the H2 artifact paths are shared
     # across variants and their generated configuration is architecture-specific.
-    make -C "${H2_DIR}" USE_PKW=0 ARCHV="${archv}" TARGET=opt clean
-    make -C "${H2_DIR}" -j"$(nproc)" USE_PKW=0 ARCHV="${archv}" TARGET=opt \
+    make "${h2_tools[@]}" -C "${H2_DIR}" USE_PKW=0 ARCHV="${archv}" TARGET=opt clean
+    make "${h2_tools[@]}" -C "${H2_DIR}" -j"$(nproc)" USE_PKW=0 ARCHV="${archv}" TARGET=opt \
         NULL_ANGEL_TRAP=1 SHUTDOWN_AFTER_GUEST_EXIT=1 build
-    make -C "${H2_DIR}/linux" -j"$(nproc)" USE_PKW=0 ARCHV="${archv}" NO_LOAD=1 \
+    make "${h2_tools[@]}" -C "${H2_DIR}/linux" -j"$(nproc)" USE_PKW=0 ARCHV="${archv}" NO_LOAD=1 \
         NULL_ANGEL_TRAP=1 SHUTDOWN_AFTER_GUEST_EXIT=1 \
         LINUX_LINK_ADDR=0xa0000000 \
-        INSTALLPATH="${H2_DIR}/artifacts/v${archv}/opt/install" \
-        KERNELPATH="${H2_DIR}/artifacts/v${archv}/opt/build/kernel" \
+        INSTALLPATH="${H2_DIR}/artifacts_picolibc/v${archv}/opt/install" \
+        KERNELPATH="${H2_DIR}/artifacts_picolibc/v${archv}/opt/build/kernel" \
         loadlinux
 
     install -D -m 0755 \
-        "${H2_DIR}/artifacts/v${archv}/opt/install/bin/booter" \
+        "${H2_DIR}/artifacts_picolibc/v${archv}/opt/install/bin/booter" \
         "${OUTPUT_DIR}/booter_v${archv}"
     install -D -m 0755 "${H2_DIR}/linux/loadlinux" \
         "${OUTPUT_DIR}/hexagon_loadlinux_v${archv}"
@@ -65,14 +97,14 @@ for spec in \
     sc8480xp_nsp0:81:0x8d900000:0x8f000000:0xa0000000; do
     IFS=: read -r machine archv load_addr guest_start link_addr <<<"${spec}"
     placement=(H2K_LOAD_ADDR="${load_addr}" H2K_GUEST_START="${guest_start}")
-    make -C "${H2_DIR}" USE_PKW=0 ARCHV="${archv}" TARGET=opt clean
-    make -C "${H2_DIR}" -j"$(nproc)" USE_PKW=0 ARCHV="${archv}" TARGET=opt \
+    make "${h2_tools[@]}" -C "${H2_DIR}" USE_PKW=0 ARCHV="${archv}" TARGET=opt clean
+    make "${h2_tools[@]}" -C "${H2_DIR}" -j"$(nproc)" USE_PKW=0 ARCHV="${archv}" TARGET=opt \
         NULL_ANGEL_TRAP=1 SHUTDOWN_AFTER_GUEST_EXIT=1 "${placement[@]}" build
-    make -C "${H2_DIR}/linux" -j"$(nproc)" USE_PKW=0 ARCHV="${archv}" NO_LOAD=1 \
+    make "${h2_tools[@]}" -C "${H2_DIR}/linux" -j"$(nproc)" USE_PKW=0 ARCHV="${archv}" NO_LOAD=1 \
         NULL_ANGEL_TRAP=1 SHUTDOWN_AFTER_GUEST_EXIT=1 "${placement[@]}" \
         LINUX_LINK_ADDR="${link_addr}" \
-        INSTALLPATH="${H2_DIR}/artifacts/v${archv}/opt/install" \
-        KERNELPATH="${H2_DIR}/artifacts/v${archv}/opt/build/kernel" \
+        INSTALLPATH="${H2_DIR}/artifacts_picolibc/v${archv}/opt/install" \
+        KERNELPATH="${H2_DIR}/artifacts_picolibc/v${archv}/opt/build/kernel" \
         loadlinux
     install -D -m 0755 "${H2_DIR}/linux/loadlinux" \
         "${OUTPUT_DIR}/hexagon_loadlinux_${machine}"

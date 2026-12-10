@@ -66,7 +66,6 @@ ENV PATH="/opt/build-python/bin:$PATH"
 # From env.sh
 ARG QEMU_REPO=https://github.com/qualcomm/qemu
 ARG QEMU_REF=hexagon-sysemu-09-dec-2026
-ARG HEXAGON_SDK_URL=https://softwarecenter.qualcomm.com/api/download/software/sdks/Hexagon_SDK/Linux/Debian/6.6.0.0/Hexagon_SDK_Linux.zip
 
 ARG ARTIFACT_BASE
 ARG ARTIFACT_TAG
@@ -93,14 +92,6 @@ ADD cmake/caches /root/hexagon-toolchain/cmake/caches/
 ADD hexagon-unknown-none-elf.cfg /root/hexagon-toolchain/
 RUN cd /root/hexagon-toolchain && ./get-src-tarballs.sh ${PWD} ${TOOLCHAIN_INSTALL}/manifest
 
-# H2 is built with Qualcomm's SDK, not with the LLVM toolchain built below.
-RUN wget --progress=dot:giga -O /tmp/Hexagon_SDK_Linux.zip "${HEXAGON_SDK_URL}" && \
-    mkdir -p /opt/Hexagon_SDK && \
-    unzip -q /tmp/Hexagon_SDK_Linux.zip -d /opt/Hexagon_SDK && \
-    rm /tmp/Hexagon_SDK_Linux.zip
-ADD build-hexagon-hypervisor.sh /root/hexagon-toolchain/
-RUN cd /root/hexagon-toolchain && ./build-hexagon-hypervisor.sh
-
 ADD test_init/test_init.c test_init/Makefile /root/hexagon-toolchain/test_init/
 
 ENV IN_CONTAINER 1
@@ -125,7 +116,7 @@ ENV CROSS_TRIPLES_PIC "x86_64-linux-gnu aarch64-linux-gnu"
 # implementations causes link failures (llvm-config.exe, llvm-ar.exe, etc.)
 ENV CROSS_TRIPLES_DYLIB ""
 ADD build-toolchain.sh tar-strip-symlink-modes.py /root/hexagon-toolchain/
-ADD build-h2-sysroot.sh hexagon-unknown-h2-elf.cfg hexagon-h2.ld /root/hexagon-toolchain/
+ADD build-h2-sysroot.sh build-hexagon-hypervisor.sh hexagon-unknown-h2-elf.cfg hexagon-h2.ld /root/hexagon-toolchain/
 ADD test_h2 /root/hexagon-toolchain/test_h2/
 RUN cd /root/hexagon-toolchain && ./build-toolchain.sh ${ARTIFACT_TAG}
 
