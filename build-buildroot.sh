@@ -49,6 +49,11 @@ EOF
     make -C "${output_dir}" legal-info
     mkdir -p "${artifact_dir}"
     install -D "${output_dir}"/images/* "${artifact_dir}/"
+    # Only the images are used from here on.  In a container, remove the build
+    # tree so that it does not become part of the image layer.
+    if [[ "${IN_CONTAINER-0}" -eq 1 ]]; then
+        rm -rf "${output_dir}"
+    fi
 }
 
 # Build the compact initramfs first, then the full development root filesystem.
@@ -56,3 +61,7 @@ build_buildroot "obj_buildroot_${ARTIFACT_TAG}_qcs6490_cdsp" qcom_qcs6490_cdsp_d
     "${ARTIFACT_BASE}/${ARTIFACT_TAG}/qcs6490-cdsp"
 build_buildroot "obj_buildroot_${ARTIFACT_TAG}_qemu" qcom_dsp_qemu_defconfig \
     "${ARTIFACT_BASE}/${ARTIFACT_TAG}"
+
+if [[ "${IN_CONTAINER-0}" -eq 1 ]]; then
+    rm -rf "${BR2_DL_DIR}"
+fi
