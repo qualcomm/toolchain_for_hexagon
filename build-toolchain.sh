@@ -802,6 +802,11 @@ if [[ ${MAKE_TARBALLS-0} -eq 1 ]]; then
 			    | python3 ${BASE}/tar-strip-symlink-modes.py \
 			    | zstd --fast -T0 > ${RESULTS_DIR}/${REL_NAME}_${t}.tar.zst
 		fi
+		# Nothing later uses the cross installs.  In a container, remove
+		# them so that they do not become part of the image layer.
+		if [[ "${IN_CONTAINER-0}" -eq 1 ]]; then
+			rm -rf ${TOOLCHAIN_INSTALL_REL}/${t}
+		fi
 	done
     cd ${RESULTS_DIR}
     sha256sum *.tar.zst | tee SHA256SUMS
