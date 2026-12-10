@@ -22,18 +22,23 @@ then
 fi
 
 #build
-docker build ${DOCKER_BUILD_ARGS} -t hexagon:latest -f ./Dockerfile .
-docker build ${DOCKER_BUILD_ARGS} -t hexagon-win:latest -f ./cross-win/Dockerfile .
-docker build ${DOCKER_BUILD_ARGS} -t hexagon-linux-arm64:latest -f ./cross-linux-arm64/Dockerfile .
-docker build ${DOCKER_BUILD_ARGS} -t hexagon-win-arm64:latest -f ./cross-win-arm64/Dockerfile .
+TOOLCHAIN_IMAGE=localhost/hexagon:latest
+docker build ${DOCKER_BUILD_ARGS} -t ${TOOLCHAIN_IMAGE} -f ./Dockerfile .
+docker build ${DOCKER_BUILD_ARGS} \
+    --build-arg TOOLCHAIN_IMAGE=${TOOLCHAIN_IMAGE} -t hexagon-win:latest -f ./cross-win/Dockerfile .
+docker build ${DOCKER_BUILD_ARGS} \
+    --build-arg TOOLCHAIN_IMAGE=${TOOLCHAIN_IMAGE} -t hexagon-linux-arm64:latest -f ./cross-linux-arm64/Dockerfile .
+docker build ${DOCKER_BUILD_ARGS} \
+    --build-arg TOOLCHAIN_IMAGE=${TOOLCHAIN_IMAGE} -t hexagon-win-arm64:latest -f ./cross-win-arm64/Dockerfile .
 
 #debug
 docker images
 
 #extract artifacts
-for name in hexagon hexagon-win hexagon-linux-arm64 hexagon-win-arm64; do
+for image in ${TOOLCHAIN_IMAGE} hexagon-win:latest \
+             hexagon-linux-arm64:latest hexagon-win-arm64:latest; do
     docker rm -f tmp_container || /bin/true
-    docker create --name tmp_container $name:latest
+    docker create --name tmp_container $image
     mkdir -p ./hexagon-artifacts
     docker cp tmp_container:/usr/local/hexagon-artifacts/. ./hexagon-artifacts
     docker rm tmp_container

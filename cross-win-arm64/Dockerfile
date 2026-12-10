@@ -1,4 +1,7 @@
-FROM hexagon:latest AS toolchain
+# The image built from the top-level Dockerfile; build-in-container.sh passes
+# its name.
+ARG TOOLCHAIN_IMAGE
+FROM ${TOOLCHAIN_IMAGE} AS toolchain
 
 FROM ubuntu:22.04
 
