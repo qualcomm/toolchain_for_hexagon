@@ -51,6 +51,10 @@ build_llvm_clang_cross() {
 	fi
 	DIST_LIST=$(IFS=';'; echo "${DIST_COMPONENTS[*]}")
 
+	# zig cc emits debug info unless told otherwise, even in a Release
+	# build.  -g0 keeps it out of the objects compiled here, and -s at link
+	# time also keeps it out of the libc++ and runtime libraries that zig
+	# builds and links in.  zig removes the symbol table along with it.
 	CC="zig cc --target=${triple}" \
 	ASM="zig cc --target=${triple}" \
 	CXX="zig c++ --target=${triple}" \
@@ -65,6 +69,12 @@ build_llvm_clang_cross() {
 		-DLLVM_NATIVE_TOOL_DIR=${PWD}/obj_llvm/bin \
 		-DCMAKE_BUILD_WITH_INSTALL_RPATH:BOOL=ON \
 		-DCMAKE_CROSSCOMPILING:BOOL=ON \
+		-DCMAKE_C_FLAGS=-g0 \
+		-DCMAKE_CXX_FLAGS=-g0 \
+		-DCMAKE_ASM_FLAGS=-g0 \
+		-DCMAKE_EXE_LINKER_FLAGS=-Wl,-s \
+		-DCMAKE_SHARED_LINKER_FLAGS=-Wl,-s \
+		-DCMAKE_MODULE_LINKER_FLAGS=-Wl,-s \
 		${EXTRA} \
 		${DYLIB} \
 		-C ./cmake/caches/hexagon-stage0.cmake \
