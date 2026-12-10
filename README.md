@@ -39,8 +39,9 @@ another kernel copy.
 
 `build-toolchain.sh` also builds a sysroot for C and C++ programs that the H2
 hypervisor's `booter` loads, using picolibc 1.8.12, libc++ and the H2
-libraries (`build-h2-sysroot.sh`; it requires ELD).  Use the
-`hexagon-h2-elf` target:
+libraries (`build-h2-sysroot.sh`; it requires ELD).  `booter` and QEMU's
+loadlinux firmware are then built against it with the same toolchain
+(`build-hexagon-hypervisor.sh`).  Use the `hexagon-h2-elf` target:
 
 ```
 hexagon-h2-elf-clang++ -mv68 hello.cpp -o hello

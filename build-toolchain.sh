@@ -624,11 +624,17 @@ build_h2_sysroot() {
 		SRC_DIR=${BASE} \
 		BUILD_DIR=${BASE}/obj_h2 \
 		HEX_ARCH_VERSIONS="${HEX_ARCH_VERSIONS}" \
-		${BASE}/build-h2-sysroot.sh || return 1
+		${BASE}/build-h2-sysroot.sh
 
 	if [[ "${IN_CONTAINER-0}" -eq 1 ]]; then
 		rm -rf ${BASE}/obj_h2
 	fi
+}
+
+build_h2_firmware() {
+	TOOLCHAIN_DIR=${TOOLCHAIN_INSTALL}/${NATIVE_TRIPLE} \
+		H2_DIR=${BASE}/hexagon-hypervisor \
+		${BASE}/build-hexagon-hypervisor.sh
 }
 
 test_h2_sysroot() {
@@ -753,12 +759,11 @@ populate_sanitizer_multilibs
 build_picolibc
 install_baremetal_cfg
 
-# Sysroot for programs run by the H2 booter.  Non-fatal: no other target
-# depends on it.
-if ! build_h2_sysroot; then
-	H2_SYSROOT_FAILED=1
-	echo "WARNING: build_h2_sysroot failed; --target=hexagon-h2-elf will NOT link." >&2
-fi
+# Sysroot for programs run by the H2 booter, then the booter and loadlinux
+# firmware, which are built against it.  build_qemu installs the loadlinux
+# firmware.
+build_h2_sysroot
+build_h2_firmware
 
 RESOURCE_DIR=$(${TOOLCHAIN_BIN}/clang --print-resource-dir)
 for t in ${CROSS_ALL}
@@ -785,7 +790,7 @@ do
 done
 build_qemu
 
-if [[ -z ${H2_SYSROOT_FAILED-} ]] && ! test_h2_sysroot; then
+if ! test_h2_sysroot; then
 	echo "WARNING: programs built against the H2 sysroot failed to run." >&2
 fi
 
