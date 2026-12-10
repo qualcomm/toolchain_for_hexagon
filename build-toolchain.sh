@@ -144,7 +144,7 @@ add_symlinks() {
 		fi
 	done
 
-	for triple in hexagon-unknown-linux-musl hexagon-unknown-none-elf hexagon-unknown-qurt hexagon-unknown-h2-elf hexagon-linux-musl hexagon-none-elf hexagon-qurt hexagon-h2-elf hexagon
+	for triple in hexagon-unknown-linux-musl hexagon-unknown-none-elf hexagon-unknown-qurt hexagon-unknown-h2-elf hexagon-unknown-h2 hexagon-linux-musl hexagon-none-elf hexagon-qurt hexagon-h2-elf hexagon-h2 hexagon
 	do
 		ln -sf --relative ${linkdir}/clang ${linkdir}/${triple}-clang
 		ln -sf --relative ${linkdir}/clang ${linkdir}/${triple}-clang++
@@ -756,6 +756,7 @@ do
 	cp -ra ${TOOLCHAIN_INSTALL}/${NATIVE_TRIPLE}/target ${TOOLCHAIN_INSTALL}/${t}
 	cp ${TOOLCHAIN_BIN}/hexagon-unknown-none-elf.cfg ${TOOLCHAIN_INSTALL}/${t}/bin/ 2>/dev/null || true
 	cp ${TOOLCHAIN_BIN}/hexagon-unknown-h2-elf.cfg ${TOOLCHAIN_INSTALL}/${t}/bin/ 2>/dev/null || true
+	ln -sf hexagon-unknown-h2-elf.cfg ${TOOLCHAIN_INSTALL}/${t}/bin/hexagon-unknown-h2.cfg 2>/dev/null || true
 	ln -sf hexagon-unknown-none-elf.cfg ${TOOLCHAIN_INSTALL}/${t}/bin/hexagon.cfg 2>/dev/null || true
 
 	# install-builtins/install-runtimes-hexagon-unknown-linux-musl only ever

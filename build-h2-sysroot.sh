@@ -39,6 +39,9 @@ H2_BASES=$(for v in ${HEX_ARCH_VERSIONS}; do h2_base_for_arch "${v}"; done | sor
 install_driver_files() {
 	install -D -m 0644 "${SCRIPT_DIR}/hexagon-h2.ld" "${SYSROOT}/lib/h2.ld"
 	install -m 0644 "${SCRIPT_DIR}/hexagon-unknown-h2-elf.cfg" "${TOOLCHAIN_BIN}/"
+	# clang finds its config file by target triple, and hexagon-h2-clang and
+	# hexagon-unknown-h2-clang target hexagon-unknown-h2, without the -elf.
+	ln -sf hexagon-unknown-h2-elf.cfg "${TOOLCHAIN_BIN}/hexagon-unknown-h2.cfg"
 }
 
 build_picolibc_h2() {
