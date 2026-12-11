@@ -97,7 +97,7 @@ get_src_tarballs() {
 	tar xf ../buildroot.tar.xz --strip-components=1 --no-same-permissions
 	rm ../buildroot.tar.xz
 	echo ${BUILDROOT_SRC_URL} > ${MANIFEST_DIR}/buildroot.txt
-	apply_patches buildroot "${BUILDROOT_PATCH_TAG:-hexagon-2026.12.09}"
+	apply_patches buildroot "${BUILDROOT_PATCH_TAG:-hexagon-2026.12.10}"
 	cd -
 
 	curl "${CURL_RETRY_OPTS[@]}" ${LINUX_SRC_URL} -o linux.tar.xz
