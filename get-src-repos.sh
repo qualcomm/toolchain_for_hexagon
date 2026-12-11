@@ -21,7 +21,7 @@ git clone -q --branch=hexagon-2026.12.10 https://github.com/quic/buildroot/ &
 
 
 git clone -q --branch=hexagon-v1.2.6-oct-2026 https://github.com/quic/musl &
-git clone --depth=1 -q --branch=1.8.11 https://github.com/picolibc/picolibc &
+git clone --depth=1 -q --branch=1.8.12 https://github.com/picolibc/picolibc &
 git clone -q --branch=v0.6.3 https://github.com/quic/hexagonMVM &
 git clone -q --branch=hexagon-sysemu-09-dec-2026 https://github.com/qualcomm/qemu &
 git clone -q "${H2_REPO}" hexagon-hypervisor &
