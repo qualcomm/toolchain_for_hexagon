@@ -43,6 +43,15 @@ These programs target `hexagon-unknown-none-elf` and run under
 | [baremetal-semihosting/](baremetal-semihosting/) | Hello world with picolibc `printf` via semihosting |
 | [baremetal-kasan/](baremetal-kasan/) | Kernel Address Sanitizer on bare metal via split-target build |
 
+### H2 Hypervisor (hexagon-h2-clang++)
+
+These programs target the H2 hypervisor guest environment and run under its
+`booter` firmware with `qemu-system-hexagon`.
+
+| Example | Description |
+|---------|-------------|
+| [h2/](h2/) | C++23 features: ranges, `std::expected`, variant, optional, futures, and exceptions |
+
 ### Sanitizers (Linux, hexagon-unknown-linux-musl-clang)
 
 These programs target `hexagon-unknown-linux-musl` (Linux userspace) and run
